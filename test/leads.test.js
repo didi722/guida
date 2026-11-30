@@ -180,6 +180,7 @@ test('elenco: filtri (stato, ricerca anche nei referenti, paese, priorità, rich
   assert.deepEqual(names({ due: 'week' }), ['Beta Tours', 'Gamma 100% Italia', 'Delta DMC']);
   assert.deepEqual(names({ due: 'none' }), ['Alfa Viaggi']);
   assert.deepEqual(names({ email: 'none' }), ['Beta Tours', 'Gamma 100% Italia', 'Delta DMC', 'Epsilon'], 'senza nessun indirizzo a cui scrivere');
+  assert.deepEqual(names({ email: 'has' }), ['Alfa Viaggi'], 'con almeno un indirizzo (dell’agenzia o di un referente): l’opposto di «senza indirizzo»');
   assert.deepEqual(names({ sort: 'company' }), ['Alfa Viaggi', 'Beta Tours', 'Delta DMC', 'Epsilon', 'Gamma 100% Italia']);
   assert.deepEqual(names({ sort: 'company' }, { limit: 2, offset: 2 }), ['Delta DMC', 'Epsilon']);
   assert.equal(L.searchLeads(db, { sort: 'company' }, { today: TODAY, limit: 2 }).total, 5);
