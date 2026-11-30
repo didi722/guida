@@ -6,7 +6,7 @@ import { hourOptions } from '../rates.js';
 import { dayOfWeek, fmtDate, fmtInstant, fmtMonth, monthDates, nowRome } from '../time.js';
 import { formatMoney } from '../util.js';
 import { MAX_ACTIVE } from '../waitlist.js';
-import { breadcrumbs, hoursLabel, homeCrumb } from './components.js';
+import { breadcrumbs, earpieceAlert, hoursLabel, homeCrumb } from './components.js';
 import { page } from './layout.js';
 import { preOpenNotice } from './booking.js';
 
@@ -180,7 +180,7 @@ export function availabilityPage(ctx, v) {
 <section class="section tight"><div class="wrap">
   ${flash?.ok ? html`<div class="notice notice-ok" role="status">${flash.ok}</div>` : ''}${flash?.err ? html`<div class="notice notice-err" role="alert">${flash.err}</div>` : ''}
   ${v.tour
-    ? html`${filters(ctx, v)}${dayDetail(ctx, v)}${alsoRow(ctx, v)}${grid(ctx, v)}`
+    ? html`${filters(ctx, v)}${earpieceAlert(ctx, { tour: v.tour, pax: v.pax })}${dayDetail(ctx, v)}${alsoRow(ctx, v)}${grid(ctx, v)}`
     : html`<div class="card pad empty"><p>${t('avail.none')}</p></div>`}
   ${waitlist(ctx, v)}
 </div></section>`;

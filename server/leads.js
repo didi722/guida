@@ -523,7 +523,7 @@ export function duplicateIndex(db) {
 
 // ───────────── elenchi e numeri ─────────────
 const MAIN = 'LEFT JOIN lead_contacts mc ON mc.id = (SELECT id FROM lead_contacts WHERE lead_id = l.id ORDER BY is_main DESC, id LIMIT 1) LEFT JOIN accounts a ON a.id = l.account_id';
-const COLS = 'l.*, mc.name AS contact_name, mc.role AS contact_role, mc.email AS contact_email, mc.phone AS contact_phone, a.status AS account_status';
+const COLS = 'l.*, mc.name AS contact_name, mc.role AS contact_role, mc.email AS contact_email, mc.phone AS contact_phone, a.status AS account_status, (SELECT COUNT(*) FROM lead_emails q WHERE q.lead_id = l.id AND q.status = \'queued\') AS queued';
 const SORTS = {
   next: '(l.next_action_on IS NULL), l.next_action_on, l.priority, l.company COLLATE NOCASE',
   company: 'l.company COLLATE NOCASE',
@@ -613,7 +613,7 @@ export const countriesUsed = (db) => db.prepare("SELECT country, COUNT(*) AS n F
 /** I prossimi da contattare per la prima volta: con un indirizzo a cui scrivere, in ordine di priorità. */
 export function toContact(db, limit = 8) {
   return db
-    .prepare(`SELECT ${COLS} FROM leads l ${MAIN} WHERE l.status = 'new' AND l.email_ok = 1 ORDER BY l.priority, l.created_at, l.id LIMIT ?`)
+    .prepare(`SELECT ${COLS} FROM leads l ${MAIN} WHERE l.status = 'new' AND l.email_ok = 1 AND NOT EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND q.status = 'queued') ORDER BY l.priority, l.created_at, l.id LIMIT ?`)
     .all(limit);
 }
 

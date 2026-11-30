@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_RATES, basePrice, dayClass, easterSunday, fromPrice, hourOptions, hoursText, normalizeRates, nightMinutes, parseDayList, parseRatesForm, parseServiceRecord, partnerRate, quote, serviceNote, serviceRecord, timeRange } from '../server/rates.js';
 
-const R = normalizeRates(null);
+const R = normalizeRates({ surcharges: { earpiecesManaged: true, earpieceFromPax: 9 } }); // auricolari gestiti dalla guida, da 9 persone (di partenza non si addebitano)
 const eur = (c) => c / 100;
 const b2b = (hours, extra = {}) => quote(R, { service: 'guide', channel: 'b2b', hours, ...extra });
 const pub = (hours, extra = {}) => quote(R, { service: 'guide', channel: 'b2c', hours, ...extra });
@@ -114,7 +114,8 @@ test('tariffe: cifre salvate rovinate tornano ai valori iniziali', () => {
   assert.deepEqual(broken.services.guide.public, { prices: [100, 200, 300], extra: 50 });
   assert.equal(broken.surcharges.festivoPct, 20);
   assert.equal(broken.surcharges.nightFrom, '20:00');
-  assert.equal(broken.surcharges.earpieceFromPax, 9);
+  assert.equal(broken.surcharges.earpieceFromPax, 11, 'di partenza: da 11 persone (sopra le 10)');
+  assert.equal(broken.surcharges.earpiecesManaged, false, 'di partenza gli auricolari non li gestisce la guida');
   assert.equal(broken.days.holidays, DEFAULT_RATES.days.holidays);
   assert.deepEqual(normalizeRates('boh'), DEFAULT_RATES);
 });

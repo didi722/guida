@@ -13,7 +13,7 @@ import { meetingOf, pickupText } from '../server/choices.js';
 import { openDb } from '../server/db.js';
 import { dayClass, extraHourOptions, normalizeRates, parseServiceRecord } from '../server/rates.js';
 import { addDays, dayOfWeek, nowRome } from '../server/time.js';
-import { addAccount } from './helpers.js';
+import { addAccount, manageEarpieces } from './helpers.js';
 
 process.env.GUIDA_QUIET = '1';
 const tmp = path.join(ROOT, 'data', 'test-hourly-' + crypto.randomBytes(3).toString('hex'));
@@ -77,6 +77,7 @@ async function start() {
 test('servizi a ore: il pubblico vede la guida a ore con le tariffe al pubblico, il preventivo e gli orari liberi', async () => {
   const s = await start();
   try {
+    manageEarpieces(s.app); // auricolari gestiti dalla guida: si addebitano da 9 persone
     const { anon } = s;
     const page = await (await anon(`/it/hourly?date=${plainDay()}`)).text().then(nb);
     assert.match(page, /<h1>Guida privata<\/h1>/);
@@ -269,6 +270,7 @@ test('servizi a ore: prenotazione di un cliente privato (ore, supplementi, orari
   const s = await start();
   try {
     const { app, anon } = s;
+    manageEarpieces(app);
     const date = sunday(12);
     const q = `tour=guida-a-ore&date=${date}&time=09:00&pax=10&hours=4`;
     const page = await (await anon(`/it/book/checkout?${q}`)).text().then(nb);
@@ -549,7 +551,7 @@ test('tariffe a ore nel pannello: modulo, salvataggio, errori, ripristino, e eff
           f[`${service}.${ch}.extra`] = String(rate.extra / 100);
         }
       }
-      return { ...f, festivoPct: '20', superFestivoPct: '50', nightPct: '30', nightFrom: '20:00', nightTo: '07:00', earpieceCents: '4', earpieceFromPax: '8', holidays: rates.days.holidays, superHolidays: rates.days.superHolidays, sundays: '1', showB2bPublic: '1', ...over };
+      return { ...f, festivoPct: '20', superFestivoPct: '50', nightPct: '30', nightFrom: '20:00', nightTo: '07:00', earpieceCents: '4', earpieceFromPax: '8', earpiecesManaged: '1', holidays: rates.days.holidays, superHolidays: rates.days.superHolidays, sundays: '1', showB2bPublic: '1', ...over };
     };
     // errori: non si salva nulla e il modulo conserva ciò che è stato scritto
     const bad = await admin('/admin/rates', post(form({ 'guide.public.p0': 'tanto', festivoPct: '-5', holidays: '31-02' })));

@@ -167,6 +167,19 @@ export function rebookHref(ctx, b) {
   return `${ctx.u('/book')}?${q}`;
 }
 
+/** Il tour è una visita guidata di gruppo (i servizi a ore di assistente, tour leader e meet & greet non usano gli auricolari). */
+const usesEarpieces = (tour) => (tour.pricing === 'hourly' ? tour.service === 'guide' : true);
+
+/**
+ * L'avviso per chi prenota un gruppo grande: da `earpieceFromPax` persone servono gli auricolari. Se non li gestisce la guida (Tariffe a ore › «Auricolari gestiti da me»)
+ * non sono compresi: se ne occupa l'agenzia con un noleggio esterno, e chi vuole che lo faccia la guida lo scrive nelle note. Vuoto sotto la soglia o se li gestisce la guida.
+ */
+export function earpieceAlert(ctx, { tour, pax }) {
+  const s = ctx.app.rates.get().surcharges;
+  if (!tour || !usesEarpieces(tour) || s.earpiecesManaged || !(Number(pax) >= s.earpieceFromPax)) return '';
+  return html`<div class="notice notice-info earpiece-alert" role="note"><strong>${ctx.t('earpieces.alert.title', { n: s.earpieceFromPax - 1 })}</strong> ${ctx.t('earpieces.alert.text')}</div>`;
+}
+
 export function tourCard(ctx, tour) {
   const { t, lang, u } = ctx;
   const ti = tour.i18n[lang];

@@ -12,7 +12,7 @@ import { daySheet } from '../server/daySheet.js';
 import { openDb } from '../server/db.js';
 import { renderVoucherPdf } from '../server/pdf.js';
 import { addDays, nowRome } from '../server/time.js';
-import { HAS_PDFTOTEXT, addAccount, isPdf, pdfText } from './helpers.js';
+import { HAS_PDFTOTEXT, addAccount, isPdf, manageEarpieces, pdfText } from './helpers.js';
 
 process.env.GUIDA_QUIET = '1';
 const tmp = path.join(ROOT, 'data', 'test-party-http-' + crypto.randomBytes(3).toString('hex'));
@@ -101,7 +101,8 @@ test('API del calendario: la composizione conta come totale per i posti e come p
     const month = await s.anon(`/api/availability?tour=${B2C}&month=${d.slice(0, 7)}&adults=2&children=2&infants=1`);
     assert.equal(month.status, 200);
     assert.equal((await s.anon(`/api/availability?tour=${B2C}&month=${d.slice(0, 7)}&adults=0&children=1`)).status, 400);
-    // servizio a ore: il prezzo non dipende dall'età, solo gli auricolari (da 9 persone) e li usano adulti e bambini
+    // servizio a ore: il prezzo non dipende dall'età, solo gli auricolari (gestiti dalla guida, da 9 persone) e li usano adulti e bambini
+    manageEarpieces(s.app);
     const hourly = async (q) => (await (await s.anon(`/api/slots?tour=guida-a-ore&date=${d}&hours=4&${q}`)).json()).slots[0].totalCents;
     const nine = await hourly('adults=9');
     assert.equal(await hourly('adults=8&children=1&infants=2'), nine, '9 persone che usano gli auricolari: stesso conto di 9 adulti');

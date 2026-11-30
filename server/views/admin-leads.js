@@ -24,7 +24,8 @@ export function dueLabel(on, today) {
 }
 
 const CHIP = { new: '', contacted: 'chip-warn', talking: 'chip-accent', invited: 'chip-warn', client: 'chip-ok', lost: 'chip-done' };
-export const statusChip = (s) => html`<span class="chip ${CHIP[s] ?? ''}">${STATUS_LABEL[s] ?? s}</span>`;
+/** Lo stato in una pastiglia. Un contatto «da contattare» con una email di presentazione già in coda (`queued`) non lo è più: è «Email in coda». */
+export const statusChip = (s, queued = 0) => (s === 'new' && queued > 0 ? html`<span class="chip chip-warn" title="Una email di presentazione è in coda: partirà da sola">Email in coda</span>` : html`<span class="chip ${CHIP[s] ?? ''}">${STATUS_LABEL[s] ?? s}</span>`);
 export const priorityChip = (p) => (p === 1 ? html`<span class="chip chip-err" title="Priorità alta">Alta</span>` : p === 3 ? html`<span class="chip chip-done" title="Priorità bassa">Bassa</span>` : '');
 
 const tel = (p) => String(p).replace(/[^\d+]/g, '');
@@ -77,7 +78,7 @@ export function todayPage(ctx, { today, counts, due, appointments, toClose, queu
   const soon = due.filter((l) => l.next_action_on > today);
   const week = appointments.filter((a) => a.date <= addDays(today, 7));
   const dueRow = (l) => html`<div class="due-row">
-    <div class="due-main"><span class="due-name"><strong><a href="/admin/leads/${l.id}">${l.company}</a></strong> ${statusChip(l.status)} ${priorityChip(l.priority)}</span>
+    <div class="due-main"><span class="due-name"><strong><a href="/admin/leads/${l.id}">${l.company}</a></strong> ${statusChip(l.status, l.queued)} ${priorityChip(l.priority)}</span>
       <small class="muted">${[l.contact_name, l.country && countryName(l.country, 'it')].filter(Boolean).join(' · ')}</small>
       <small class="${l.next_action_on < today ? 'field-error' : 'muted'}">${l.next_action ?? 'Ricontattare'} · ${dueLabel(l.next_action_on, today)}${l.next_action_on !== today ? ` (${day(l.next_action_on)})` : ''}</small>
       <small>${reach({ email: l.contact_email ?? l.email, phone: l.contact_phone ?? l.phone })}</small></div>
@@ -151,7 +152,7 @@ ${rows.length
   ${rows.map((l) => html`<tr class="${l.next_action_on && l.next_action_on < today && l.status !== 'lost' ? 'row-overdue' : ''}">
     <td><div class="lead-first"><input type="checkbox" name="ids" value="${l.id}" aria-label="Seleziona ${l.company}"><div><a href="/admin/leads/${l.id}">${l.company}</a><br><small class="muted">${[KIND_LABEL[l.kind], l.city, l.country && countryName(l.country, 'it'), l.source].filter(Boolean).join(' · ')}</small></div></div></td>
     <td>${l.contact_name ?? html`<span class="muted">—</span>`}<br><small>${reach({ email: l.contact_email ?? l.email, phone: l.contact_phone ?? l.phone })}</small></td>
-    <td>${statusChip(l.status)} ${priorityChip(l.priority)}${l.account_status === 'approved' ? html` <span class="chip chip-ok" title="Ha un profilo B2B approvato">B2B</span>` : l.account_status === 'pending' ? html` <span class="chip chip-warn" title="Ha chiesto l’accesso B2B">B2B da approvare</span>` : ''}${l.email_ok ? '' : html` <span class="chip chip-err" title="Ha chiesto di non ricevere email">No email</span>`}</td>
+    <td>${statusChip(l.status, l.queued)} ${priorityChip(l.priority)}${l.account_status === 'approved' ? html` <span class="chip chip-ok" title="Ha un profilo B2B approvato">B2B</span>` : l.account_status === 'pending' ? html` <span class="chip chip-warn" title="Ha chiesto l’accesso B2B">B2B da approvare</span>` : ''}${l.email_ok ? '' : html` <span class="chip chip-err" title="Ha chiesto di non ricevere email">No email</span>`}</td>
     <td>${l.next_action_on ? html`<strong class="${l.next_action_on < today ? 'field-error' : ''}">${day(l.next_action_on)}</strong><br><small class="muted">${l.next_action ?? ''} · ${dueLabel(l.next_action_on, today)}</small>` : html`<span class="muted">—</span>`}${l.next_appointment ? html`<br><small>📅 ${day(l.next_appointment)}</small>` : ''}</td>
     <td>${l.last_contact_on ? day(l.last_contact_on) : html`<span class="muted">mai</span>`}</td>
     <td class="lead-actions"><div class="lead-quick-row">${quickBtn(l.id, 'contacted', 'Contattata', { list: true, cls: 'btn-gold', title: 'Segna che l’hai contattata: chiude il richiamo' })}${quickBtn(l.id, 'noanswer:3', 'Non risponde', { list: true, title: 'Non ha risposto: richiamala fra 3 giorni' })}${quickBtn(l.id, 'snooze:3', '+3 g', { list: true, title: 'Sposta il richiamo a fra 3 giorni' })}${quickBtn(l.id, 'snooze:7', '+1 sett', { list: true, title: 'Sposta il richiamo a fra una settimana' })}
@@ -227,7 +228,7 @@ export function leadPage(ctx, { lead: l, contacts, timeline, appointments, email
   const edit = values ?? l;
   const body = html`
 <p class="back-link"><a href="/admin/leads">← Tutti i contatti</a></p>
-<div class="lead-head"><div><p class="lead-chips">${statusChip(l.status)} ${priorityChip(l.priority)}${l.account_id ? html` <a class="chip chip-ok" href="/admin/partners/${l.account_id}">Profilo B2B</a>` : ''}</p>
+<div class="lead-head"><div><p class="lead-chips">${statusChip(l.status, emails.filter((e) => e.status === 'queued').length)} ${priorityChip(l.priority)}${l.account_id ? html` <a class="chip chip-ok" href="/admin/partners/${l.account_id}">Profilo B2B</a>` : ''}</p>
   <p class="lead-sub muted">${[KIND_LABEL[l.kind], l.city, l.country && countryName(l.country, 'it'), l.source && `fonte: ${l.source}`].filter(Boolean).join(' · ')}</p></div>
   <div class="btn-row">${canMail ? html`<a class="btn btn-gold" href="/admin/leads/${l.id}/mail">Scrivi un’email</a>` : ''}<a class="btn btn-outline" href="/admin/leads/appointment?lead=${l.id}">Fissa un appuntamento</a></div></div>
 ${l.email_ok ? '' : html`<div class="notice notice-err" role="alert"><strong>Non scrivere a questo contatto.</strong> Ha chiesto di non ricevere email${l.optout_at ? ` (il ${day(l.optout_at.slice(0, 10))})` : ''}: nessuna email parte, né subito né dalla coda.
