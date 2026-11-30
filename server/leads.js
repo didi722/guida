@@ -545,6 +545,7 @@ export function searchLeads(db, f = {}, { today = nowRome().date, limit = 100, o
   if (STATUSES.includes(f.status)) {
     where.push('l.status = ?');
     args.push(f.status);
+    if (f.status === 'new') where.push("NOT EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND q.status = 'queued')"); // «Da contattare»: senza una presentazione già in coda
   } else if (f.status === 'open') where.push("l.status NOT IN ('lost', 'client')");
   if (KIND_LABEL[f.kind]) {
     where.push('l.kind = ?');
@@ -575,6 +576,7 @@ export function searchLeads(db, f = {}, { today = nowRome().date, limit = 100, o
   if (f.email === 'none') where.push("l.email IS NULL AND NOT EXISTS (SELECT 1 FROM lead_contacts c WHERE c.lead_id = l.id AND c.email IS NOT NULL)");
   if (f.email === 'has') where.push("(l.email IS NOT NULL OR EXISTS (SELECT 1 FROM lead_contacts c WHERE c.lead_id = l.id AND c.email IS NOT NULL))");
   if (f.email === 'blocked') where.push('l.email_ok = 0');
+  if (f.email === 'queued') where.push("EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND q.status = 'queued')");
   if (f.account === 'yes') where.push('l.account_id IS NOT NULL');
   const q = String(f.q ?? '').trim().slice(0, 80);
   if (q) {
@@ -598,8 +600,11 @@ export const leadRow = (db, id, today = nowRome().date) =>
 export function leadCounts(db, today = nowRome().date) {
   const by = Object.fromEntries(STATUSES.map((s) => [s, 0]));
   for (const r of db.prepare('SELECT status, COUNT(*) AS n FROM leads GROUP BY status').all()) by[r.status] = Number(r.n);
+  const total = Object.values(by).reduce((a, b) => a + b, 0);
+  // «Da contattare» non conta chi ha già una email di presentazione in coda (vedi searchLeads)
+  by.new -= Number(db.prepare("SELECT COUNT(*) AS n FROM leads l WHERE l.status = 'new' AND EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND q.status = 'queued')").get().n);
   const due = db.prepare("SELECT COALESCE(SUM(next_action_on < ?), 0) AS overdue, COALESCE(SUM(next_action_on = ?), 0) AS today FROM leads WHERE next_action_on IS NOT NULL AND status != 'lost'").get(today, today);
-  return { total: Object.values(by).reduce((a, b) => a + b, 0), by, overdue: Number(due.overdue), today: Number(due.today), due: Number(due.overdue) + Number(due.today) };
+  return { total, by, overdue: Number(due.overdue), today: Number(due.today), due: Number(due.overdue) + Number(due.today) };
 }
 
 /** I richiami da fare entro `days` giorni (compresi quelli scaduti), dal più urgente. */
