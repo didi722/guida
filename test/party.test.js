@@ -14,7 +14,7 @@ import { hourlyQuote, previewPricing, priceFor, unitPriceFor } from '../server/p
 import { QuoteError, clientView, createQuote, quoteLines } from '../server/quotes.js';
 import { readSlot } from '../server/slotParams.js';
 import { actorOf } from '../server/team.js';
-import { addAccount, base, makeApp, NOW } from './helpers.js';
+import { addAccount, base, makeApp, manageEarpieces, NOW } from './helpers.js';
 
 const code = (fn) => { try { fn(); } catch (err) { return err instanceof BookingError || err instanceof ChangeError || err instanceof AdminChangeError || err instanceof QuoteError ? err.code : `altro: ${err.message}`; } return null; };
 const P = (adults, children = 0, infants = 0) => ({ adults, children, infants });
@@ -171,6 +171,7 @@ test('agenzie: la tariffa dell’agenzia vale per gli adulti, i bambini pagano l
 test('servizi a ore: gli auricolari li usano adulti e bambini, non gli infanti', (t) => {
   const app = makeApp();
   t.after(app.cleanup);
+  manageEarpieces(app); // gestiti dalla guida: da 9 persone si addebitano
   const hourly = { service: 'guide', chooseHours: true, durationMin: 240, roundHours: false };
   const quote = (party) => hourlyQuote(app, hourly, { party, channel: 'b2c', hours: 4 });
   assert.equal(quote(P(7, 1, 3)).earpieces, false, '11 persone ma solo 8 usano gli auricolari: sotto la soglia di 9');

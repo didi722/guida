@@ -158,3 +158,9 @@ export function loadContentWithFixedServices(root = ROOT) {
   raw.tours = splitRawTours(raw.tours); // come fa il sito con i tour di prima della divisione B2C/B2B: B2C + una copia per le agenzie («<indirizzo>-agenzie»)
   return buildContent(raw);
 }
+
+/** Gli auricolari li gestisce la guida (Tariffe a ore › «Auricolari gestiti da me»): da `fromPax` persone si aggiungono al prezzo. Di partenza non si addebitano. */
+export function manageEarpieces(app, fromPax = 9) {
+  const r = app.rates.get();
+  app.rates.save({ ...r, surcharges: { ...r.surcharges, earpiecesManaged: true, earpieceFromPax: fromPax } });
+}

@@ -71,7 +71,7 @@ export function supplementsBox(ctx, { earpieces = true, only = null } = {}) {
       ${has('festivo') && s.festivoPct > 0 ? row(t('hourly.sup.festivo', { days: dayWords(t, lang, days.holidays, days.sundays) }), `+${s.festivoPct}%`) : ''}
       ${has('superfestivo') && s.superFestivoPct > 0 ? row(t('hourly.sup.superfestivo', { days: dayWords(t, lang, days.superHolidays) }), `+${s.superFestivoPct}%`) : ''}
       ${has('night') && s.nightPct > 0 && s.nightFrom !== s.nightTo ? row(t('hourly.sup.night', { from: s.nightFrom, to: s.nightTo }), `+${s.nightPct}%`) : ''}
-      ${has('earpieces') && earpieces && s.earpieceCents > 0 ? row(t('hourly.sup.earpieces', { price: formatMoney(s.earpieceCents, lang), n: s.earpieceFromPax }), '') : ''}
+      ${has('earpieces') && earpieces && (s.earpiecesManaged ? s.earpieceCents > 0 : true) ? row(s.earpiecesManaged ? t('hourly.sup.earpieces', { price: formatMoney(s.earpieceCents, lang), n: s.earpieceFromPax }) : t('hourly.sup.earpiecesExt', { n: s.earpieceFromPax - 1 }), '') : ''}
     </ul>
   </div>`;
 }

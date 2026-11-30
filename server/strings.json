@@ -5969,6 +5969,24 @@
   "Auriculares (obligatorios): {price} por persona, desde {n} personas",
   "イヤホン（受信機・必須）：1名{price}、{n}名様から"
  ],
+ "earpieces.alert.title": [
+  "Più di {n} persone: auricolari non compresi",
+  "More than {n} people: earpieces not included",
+  "Más de {n} personas: auriculares no incluidos",
+  "{n}名を超えるグループ:イヤホンガイドは含まれません"
+ ],
+ "earpieces.alert.text": [
+  "Con un gruppo così grande servono gli auricolari. Non sono compresi nel servizio: se ne occupa l’agenzia, con un noleggio esterno. Se preferisci che li gestisca io, scrivilo nelle note della prenotazione.",
+  "A group this size needs earpieces. They are not included in the service: the agency arranges them through an external rental company. If you would rather have me handle them, write it in the booking notes.",
+  "Un grupo tan grande necesita auriculares. No están incluidos en el servicio: se encarga la agencia, con un alquiler externo. Si prefieres que me ocupe yo, escríbelo en las notas de la reserva.",
+  "この人数のグループにはイヤホンガイドが必要です。サービスには含まれておらず、旅行会社が外部のレンタルで手配していただきます。私が手配する場合は、予約のメモ欄にご記入ください。"
+ ],
+ "hourly.sup.earpiecesExt": [
+  "Auricolari oltre {n} persone: non compresi, se ne occupa l’agenzia (noleggio esterno); se preferisci che li gestisca io, scrivilo nelle note",
+  "Earpieces over {n} people: not included, the agency arranges them (external rental); if you would rather have me handle them, write it in the notes",
+  "Auriculares para más de {n} personas: no incluidos, se encarga la agencia (alquiler externo); si prefieres que me ocupe yo, escríbelo en las notas",
+  "{n}名を超える場合のイヤホンガイド:含まれず、旅行会社が外部レンタルで手配します。私が手配する場合はメモ欄にご記入ください"
+ ],
  "hourly.day.pasqua": [
   "Pasqua",
   "Easter",

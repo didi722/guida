@@ -14,7 +14,7 @@ import { icon, page } from './layout.js';
 import { partyField, phoneField } from './fields.js';
 import { adultsOnly, bookingPeople, childPriceCents, partyWord } from '../party.js';
 import { walletOptions } from '../wallet.js';
-import { areaOf, breadcrumbs, durationText, fmtDuration, fmtHours, homeCrumb, hoursLabel, langOptions, rebookHref, timeLeft, tourMedia, whoOf } from './components.js';
+import { areaOf, breadcrumbs, durationText, earpieceAlert, fmtDuration, fmtHours, homeCrumb, hoursLabel, langOptions, rebookHref, timeLeft, tourMedia, whoOf } from './components.js';
 import { quoteLines } from './hourly.js';
 import { changeBox, extensionBox } from './changes.js';
 import { documentsBox } from './agencyDocs.js';
@@ -148,6 +148,7 @@ export function checkoutPage(ctx, { tour, date, time, pax, party = adultsOnly(pa
 <section class="section tight"><div class="wrap checkout-grid">
   <form class="card pad form" method="post" action="${u('/book/checkout')}" id="checkout-form">
     ${error ? html`<div class="notice notice-err" role="alert">${error}</div>` : ''}
+    ${earpieceAlert(ctx, { tour, pax })}
     <input type="hidden" name="tour" value="${tour.slug}"><input type="hidden" name="date" value="${date}"><input type="hidden" name="time" value="${time}">${hourly && tour.chooseHours ? html`<input type="hidden" name="hours" value="${serviceHours}">` : ''}
     <button type="submit" name="apply" value="1" formnovalidate hidden tabindex="-1" id="pax-apply"></button>
     ${isB2b

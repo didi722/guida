@@ -14,7 +14,7 @@ export const HOUR_STEP = 0.5;
 
 /**
  * Cifre iniziali (centesimi). Riferimenti: tariffe di singole guide a Venezia (80-85 €/h), di un'associazione di guide (125 €/h,
- * ora extra 150 €, festivi +20%, auricolari 4 € a persona da 8 persone) e di un coordinatore/assistente (meet & greet 55 €,
+ * ora extra 150 €, festivi +20%, auricolari 4 € a persona da 11 persone) e di un coordinatore/assistente (meet & greet 55 €,
  * 4 h 120 €, 8 h 220 €, ora extra 35 €, notturno +30%). Il listino agenzie è leggermente sotto le singole guide (nuova guida),
  * quello al pubblico è circa +25%. Sono un punto di partenza: si cambiano dal pannello.
  */
@@ -25,7 +25,7 @@ export const DEFAULT_RATES = {
     leader: { b2b: { prices: [14000, 25000], extra: 3600 } },
     meetgreet: { b2b: { prices: [5000], extra: 3000 } },
   },
-  surcharges: { festivoPct: 20, superFestivoPct: 50, nightPct: 30, nightFrom: '20:00', nightTo: '07:00', earpieceCents: 400, earpieceFromPax: 9 },
+  surcharges: { festivoPct: 20, superFestivoPct: 50, nightPct: 30, nightFrom: '20:00', nightTo: '07:00', earpieceCents: 400, earpieceFromPax: 11, earpiecesManaged: false },
   days: { sundays: true, holidays: '01-06 04-25 05-01 06-02 08-15 11-01 12-08 12-26 pasquetta', superHolidays: '12-25 01-01 pasqua' },
 };
 
@@ -215,7 +215,7 @@ export function fromPrice(rates, service, channel, discountPercent = 0) {
 }
 
 /**
- * Preventivo. `date` e `time` (facoltativi) servono per festivo e notturno; gli auricolari (servizio guida) sono obbligatori da `earpieceFromPax` persone: si aggiungono da soli.
+ * Preventivo. `date` e `time` (facoltativi) servono per festivo e notturno; gli auricolari (servizio guida) si aggiungono da soli da `earpieceFromPax` persone, ma solo se `earpiecesManaged` (li fornisce la guida).
  * @returns {{ok:true, ...}|{ok:false, reason:'service'|'channel'|'hours'}}
  */
 export function quote(rates, { service, channel = 'b2c', hours, date = null, time = null, pax = 1, earpieces = false, discountPercent = 0, roundHours = false }) {
@@ -240,7 +240,8 @@ export function quote(rates, { service, channel = 'b2c', hours, date = null, tim
   if (night > 0) lines.push({ key: 'night', cents: roundEuro((baseCents * s.nightPct * night) / (h * 60) / 100), pct: s.nightPct, minutes: night });
 
   const people = Math.max(1, Number(pax) || 1);
-  if (service === 'guide' && s.earpieceCents > 0 && people >= s.earpieceFromPax) lines.push({ key: 'earpieces', cents: s.earpieceCents * people, unitCents: s.earpieceCents, pax: people });
+  // gli auricolari si addebitano solo se li gestisce la guida (`earpiecesManaged`); altrimenti se ne occupa l'agenzia con un noleggio esterno
+  if (service === 'guide' && s.earpiecesManaged && s.earpieceCents > 0 && people >= s.earpieceFromPax) lines.push({ key: 'earpieces', cents: s.earpieceCents * people, unitCents: s.earpieceCents, pax: people });
 
   return { ok: true, service, channel: key === 'b2b' ? 'b2b' : 'b2c', hours: h, discountPercent: disc, dayClass: klass, nightMinutes: night, earpieces: lines.some((l) => l.key === 'earpieces'), lines, baseCents, totalCents: lines.reduce((t, l) => t + l.cents, 0) };
 }
@@ -310,6 +311,7 @@ export function normalizeRates(raw) {
     nightTo: isTime(s.nightTo) ? s.nightTo : out.surcharges.nightTo,
     earpieceCents: isInt(s.earpieceCents) && s.earpieceCents >= 0 && s.earpieceCents <= 100000 ? s.earpieceCents : out.surcharges.earpieceCents,
     earpieceFromPax: isInt(s.earpieceFromPax) && s.earpieceFromPax >= 1 && s.earpieceFromPax <= 100 ? s.earpieceFromPax : out.surcharges.earpieceFromPax,
+    earpiecesManaged: typeof s.earpiecesManaged === 'boolean' ? s.earpiecesManaged : out.surcharges.earpiecesManaged,
   };
   const d = raw.days ?? {};
   out.days = {
@@ -383,6 +385,7 @@ export function parseRatesForm(body = {}, current = DEFAULT_RATES) {
   if (ear === undefined) errors.earpieceCents = 'Scrivi un importo (anche 0).';
   else if (ear != null) s.earpieceCents = ear;
   s.earpieceFromPax = num('earpieceFromPax', { min: 1, max: 100, int: true }) ?? s.earpieceFromPax;
+  s.earpiecesManaged = body.earpiecesManaged === '1' || body.earpiecesManaged === 'on';
   for (const key of ['holidays', 'superHolidays']) {
     const { tokens, invalid } = parseDayList(body[key]);
     if (invalid.length) errors[key] = `Non capisco: ${invalid.join(', ')}. Usa giorno e mese come 25-12, oppure le parole pasqua e pasquetta.`;
