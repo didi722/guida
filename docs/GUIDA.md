@@ -983,6 +983,14 @@ Lo stato **avanza da solo e non torna mai indietro** (tranne chi era *Non intere
 
 **Dove cercare** (idee): gli elenchi dei soci delle associazioni di categoria; gli espositori delle fiere di settore, anche di quelle a cui non vai; le ricerche su Google e Maps per città o per mercato (*tour operator incoming Giappone*, *agenzie viaggi Padova*); LinkedIn; e le agenzie che già lavorano con te, che dall'area agenzie possono **segnalarti un'agenzia collega** ([sezione 14](#segnalazioni-tra-agenzie-passaparola)).
 
+### Tasti rapidi (per lavorare veloce)
+Nell'**elenco dei contatti** (colonna **Azioni rapide**), in **Oggi** e in cima alla **scheda di un contatto** ci sono dei tasti che fanno una cosa con un tocco, senza aprire nulla. Dopo il tocco **torni dov'eri** (l'elenco con i suoi filtri, *Oggi* o la scheda) e un messaggio dice cosa è successo.
+- **Contattata**: finisce nel **registro** («Segnata come contattata»), aggiorna l'*ultimo contatto*, porta un contatto *Da contattare* a *Contattata* e **chiude un richiamo scaduto**.
+- **Non risponde**: come sopra e fissa **un richiamo fra 3 giorni** («Ricontattare»).
+- **+3 g**, **+1 sett** (e, in *Altro*, **+2 settimane**, **+1 mese**): **spostano il richiamo** a fra 3, 7, 14 o 30 giorni da oggi.
+- In *Altro* (nell'elenco): **Ha risposto** (nel registro e il contatto passa a *In dialogo*), **Richiamo fatto** (toglie il richiamo), **Non interessata** (stato *Non interessata*, richiamo tolto ed email in coda annullate) e **Cancella** (chiede conferma: toglie il contatto con referenti e registro).
+Gli stessi tasti, con più scelte (data a piacere, nota, referente) li trovi in **Registra** e in **Prossima azione** nella scheda.
+
 ### La scheda di un contatto
 Tocca un contatto nell'elenco. Dall'alto:
 - **Prossima azione**: cosa fare e quando (*Richiamare Anna per il listino, il 12*). Con **+3 giorni, +1 settimana, +2 settimane, +1 mese** la rimandi con un tocco; **Fatto** la toglie.

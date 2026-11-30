@@ -855,3 +855,94 @@ test('Email › Da quale indirizzo partono: si vede da dove partono, si sceglie 
     s.close();
   }
 });
+
+test('tasti rapidi: contattata, non risponde, ha risposto, rimanda, richiamo fatto, non interessata, cancella — dall’elenco (si torna ai filtri), da «Oggi» e dalla scheda', async () => {
+  const s = await start();
+  try {
+    const { app, admin, anon } = s;
+    const mk = (company, over = {}) => L.insertLead(app.db, L.cleanLead({ company, email: `${company.toLowerCase().replace(/\W/g, '')}@example.com`, ...over }).value, { nowMs: Date.now() });
+    const row = (id) => app.db.prepare('SELECT * FROM leads WHERE id = ?').get(id);
+    const acts = (id) => app.db.prepare('SELECT kind, title FROM lead_activities WHERE lead_id = ? ORDER BY id').all(id).filter((a) => a.kind !== 'import').map((a) => ({ ...a }));
+    const q = (id, code, extra = {}) => admin(`/admin/leads/${id}/quick`, form({ q: code, ...extra }));
+    const yesterday = addDays(today(), -1);
+
+    // senza accesso non si fa nulla; un contatto che non c'è: 404
+    assert.equal(loc(await anon('/admin/leads/1/quick', form({ q: 'lost' }))), '/admin/login');
+    assert.equal((await q(999, 'lost')).status, 404);
+
+    // «Contattata», dall'elenco: si torna alla stessa pagina con i suoi filtri; il richiamo scaduto si chiude; lo stato avanza
+    const a = mk('Venice Events', { status: 'new', nextActionOn: yesterday });
+    assert.equal(a.status, 'new');
+    app.db.prepare("UPDATE leads SET next_action_on = ?, next_action = 'Telefonare' WHERE id = ?").run(yesterday, a.id);
+    const r1 = await q(a.id, 'contacted', { return: '?status=new&q=venice' });
+    assert.equal(loc(r1), '/admin/leads?status=new&q=venice&ok=quick&w=contacted');
+    let x = row(a.id);
+    assert.deepEqual([x.status, x.last_contact_on, x.next_action_on], ['contacted', today(), null]);
+    assert.deepEqual(acts(a.id), [{ kind: 'message', title: 'Segnata come contattata' }]);
+    assert.match(await text(await admin(loc(r1))), /Segnata come contattata\./);
+
+    // «Non risponde»: richiamo fra 3 giorni (o fra N)
+    const b = mk('Park Viaggi', { status: 'new' });
+    assert.equal(loc(await q(b.id, 'noanswer', { return: '' })), '/admin/leads?ok=quick&w=noanswer');
+    x = row(b.id);
+    assert.deepEqual([x.status, x.next_action_on, x.next_action], ['contacted', addDays(today(), 3), 'Ricontattare']);
+    assert.deepEqual(acts(b.id).map((e) => e.kind), ['no_answer']);
+    await q(b.id, 'noanswer:5', { return: '' });
+    assert.equal(row(b.id).next_action_on, addDays(today(), 5));
+
+    // «Ha risposto»: in dialogo; «Rimanda»: da oggi; «Richiamo fatto»: lo toglie
+    const c = mk('Liberty Venice', { status: 'contacted' });
+    await q(c.id, 'replied', { return: '' });
+    assert.equal(row(c.id).status, 'talking');
+    await q(c.id, 'snooze:7', { return: '' });
+    assert.equal(row(c.id).next_action_on, addDays(today(), 7));
+    await q(c.id, 'done', { return: '' });
+    assert.equal(row(c.id).next_action_on, null);
+
+    // codici sbagliati: non cambia nulla e si torna indietro senza messaggio
+    const before = JSON.stringify(row(c.id));
+    for (const bad of ['snooze', 'snooze:x', 'snooze:0', 'bogus', '', 'lost:3:4', 'noanswer:-1']) {
+      const r = await q(c.id, bad, { return: '' });
+      assert.equal(loc(r), '/admin/leads', bad);
+    }
+    assert.equal(JSON.stringify(row(c.id)), before);
+
+    // da «Oggi» e dalla scheda
+    const d = mk('Vet DMC', { status: 'contacted' });
+    app.db.prepare("UPDATE leads SET next_action_on = ? WHERE id = ?").run(yesterday, d.id);
+    const today1 = await text(await admin('/admin/leads/today'));
+    assert.match(today1, new RegExp(`action="/admin/leads/${d.id}/quick"[^>]*>(<input type="hidden" name="back" value="today">)<input type="hidden" name="q" value="contacted">`));
+    assert.match(today1, /<button class="btn btn-sm btn-outline" type="submit" title="Non ha risposto: richiamala fra 3 giorni">Non risponde<\/button>/);
+    assert.equal(loc(await q(d.id, 'noanswer:3', { back: 'today' })), '/admin/leads/today?ok=quick&w=noanswer');
+    assert.equal(loc(await q(d.id, 'snooze:3')), `/admin/leads/${d.id}?ok=quick&w=snooze`);
+    assert.match(await text(await admin(`/admin/leads/${d.id}?ok=quick&w=snooze`)), /Richiamo spostato\./);
+
+    // «Non interessata»: stato perso, richiamo tolto
+    await q(d.id, 'lost');
+    x = row(d.id);
+    assert.deepEqual([x.status, x.next_action_on], ['lost', null]);
+
+    // le pagine mostrano i tasti: elenco (dentro il modulo dei selezionati, con conferma per cancellare) e scheda
+    const list = await text(await admin('/admin/leads'));
+    assert.match(list, /<th>Azioni rapide<\/th>/);
+    assert.ok(list.includes(`formaction="/admin/leads/${a.id}/quick" name="q" value="contacted"`));
+    assert.ok(list.includes(`formaction="/admin/leads/${a.id}/quick" name="q" value="noanswer:3"`));
+    assert.ok(list.includes(`formaction="/admin/leads/${a.id}/quick" name="q" value="snooze:7"`));
+    assert.match(list, new RegExp(`name="q" value="delete"[^>]*data-confirm-click="Cancellare Venice Events con i suoi referenti`));
+    assert.ok(!list.includes(`formaction="/admin/leads/${d.id}/quick" name="q" value="lost"`), 'già non interessata: il tasto non c’è');
+    const page = await text(await admin(`/admin/leads/${a.id}`));
+    assert.match(page, /class="btn-row lead-quick lead-quickbar"/);
+    for (const code of ['contacted', 'noanswer:3', 'replied', 'snooze:3', 'snooze:7', 'lost', 'delete']) assert.ok(page.includes(`<input type="hidden" name="q" value="${code}">`), code);
+    assert.match(page, /data-confirm="Cancellare Venice Events con i suoi referenti, appuntamenti e registro\?/);
+
+    // cancella dall'elenco: torna all'elenco (con i filtri) e il contatto non c'è più
+    assert.equal(loc(await q(b.id, 'delete', { return: '?status=contacted' })), '/admin/leads?status=contacted&ok=deleted');
+    assert.equal(row(b.id), undefined);
+    assert.equal(loc(await q(a.id, 'delete')), '/admin/leads?ok=deleted', 'dalla scheda: all’elenco');
+    assert.equal(row(a.id), undefined);
+    // un indirizzo di ritorno strano non vale
+    assert.equal(loc(await q(c.id, 'snooze:3', { return: 'https://evil.example/' })), '/admin/leads?ok=quick&w=snooze');
+  } finally {
+    s.close();
+  }
+});

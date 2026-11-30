@@ -38,6 +38,14 @@ const placeLink = (place) => (/^https?:\/\//.test(place ?? '') ? html`<a href="$
 const BACK = (back) => (back ? html`<input type="hidden" name="back" value="${back}">` : '');
 /** Un pulsante «rimanda di N giorni» o «fatto», piccolo, in un modulo suo. */
 const snoozeBtn = (id, days, label, back) => html`<form method="post" action="/admin/leads/${id}/snooze">${BACK(back)}<input type="hidden" name="days" value="${days}"><button class="btn btn-sm btn-outline" type="submit">${label}</button></form>`;
+/**
+ * Un tasto rapido (vedi quickAction in leads.js). Nell'elenco i tasti stanno dentro il modulo dei selezionati: ognuno invia a /quick con il proprio codice
+ * (`list`); altrove ogni tasto ha il suo modulo e `back` dice dove tornare («today» o, se manca, la scheda).
+ */
+const quickBtn = (id, code, label, { back = '', list = false, cls = 'btn-outline', title = '', confirm = '' } = {}) =>
+  list
+    ? html`<button class="btn btn-sm ${cls}" type="submit" formaction="/admin/leads/${id}/quick" name="q" value="${code}" ${title ? html`title="${title}"` : ''} ${confirm ? html`data-confirm-click="${confirm}"` : ''}>${label}</button>`
+    : html`<form method="post" action="/admin/leads/${id}/quick" ${confirm ? html`data-confirm="${confirm}"` : ''}>${BACK(back)}<input type="hidden" name="q" value="${code}"><button class="btn btn-sm ${cls}" type="submit" ${title ? html`title="${title}"` : ''}>${label}</button></form>`;
 const doneBtn = (id, back) => html`<form method="post" action="/admin/leads/${id}/next">${BACK(back)}<input type="hidden" name="on" value=""><button class="btn btn-sm btn-outline" type="submit">Fatto</button></form>`;
 
 const apptRow = (a, { today, back = '' } = {}) => html`<div class="agenda-item lead-appt ${a.status === 'done' ? 'is-done' : ''}">
@@ -74,6 +82,7 @@ export function todayPage(ctx, { today, counts, due, appointments, toClose, queu
       <small class="${l.next_action_on < today ? 'field-error' : 'muted'}">${l.next_action ?? 'Ricontattare'} · ${dueLabel(l.next_action_on, today)}${l.next_action_on !== today ? ` (${day(l.next_action_on)})` : ''}</small>
       <small>${reach({ email: l.contact_email ?? l.email, phone: l.contact_phone ?? l.phone })}</small></div>
     <div class="due-actions"><a class="btn btn-sm btn-gold" href="/admin/leads/${l.id}#registra">Registra</a>${l.email_ok && (l.contact_email || l.email) ? html`<a class="btn btn-sm btn-outline" href="/admin/leads/${l.id}/mail">Scrivi</a>` : ''}
+      ${quickBtn(l.id, 'contacted', 'Contattata', { back: 'today', title: 'Segna che l’hai contattata: chiude il richiamo' })}${quickBtn(l.id, 'noanswer:3', 'Non risponde', { back: 'today', title: 'Non ha risposto: richiamala fra 3 giorni' })}
       ${snoozeBtn(l.id, 3, '+3 giorni', 'today')}${snoozeBtn(l.id, 7, '+1 settimana', 'today')}${snoozeBtn(l.id, 30, '+1 mese', 'today')}${doneBtn(l.id, 'today')}</div>
   </div>`;
   const group = (title, rows, tone = '') => (rows.length ? html`<h3 class="due-title ${tone}">${title} <span class="chip">${rows.length}</span></h3><div class="card due-list">${rows.map(dueRow)}</div>` : '');
@@ -138,13 +147,15 @@ ${rows.length
       <select name="status" aria-label="Cambia stato"><option value="">Cambia stato…</option>${STATUSES.map((s) => html`<option value="${s}">${STATUS_LABEL[s]}</option>`)}</select><button class="btn btn-sm btn-outline" type="submit" name="action" value="set-status">Applica</button>
       <select name="priority" aria-label="Cambia priorità"><option value="">Priorità…</option>${Object.entries(PRIORITY_LABEL).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select><button class="btn btn-sm btn-outline" type="submit" name="action" value="set-priority">Applica</button>
       <button class="btn btn-sm btn-link-danger" type="submit" name="action" value="delete" data-confirm-click="Cancellare i contatti selezionati, con i loro referenti e il registro? Non si può tornare indietro.">Cancella</button></div></div>
-  <div class="card table-wrap"><table class="table lead-table"><thead><tr><th>Agenzia</th><th>Referente</th><th>Stato</th><th>Prossima azione</th><th>Ultimo contatto</th></tr></thead><tbody>
+  <div class="card table-wrap"><table class="table lead-table"><thead><tr><th>Agenzia</th><th>Referente</th><th>Stato</th><th>Prossima azione</th><th>Ultimo contatto</th><th>Azioni rapide</th></tr></thead><tbody>
   ${rows.map((l) => html`<tr class="${l.next_action_on && l.next_action_on < today && l.status !== 'lost' ? 'row-overdue' : ''}">
     <td><div class="lead-first"><input type="checkbox" name="ids" value="${l.id}" aria-label="Seleziona ${l.company}"><div><a href="/admin/leads/${l.id}">${l.company}</a><br><small class="muted">${[KIND_LABEL[l.kind], l.city, l.country && countryName(l.country, 'it'), l.source].filter(Boolean).join(' · ')}</small></div></div></td>
     <td>${l.contact_name ?? html`<span class="muted">—</span>`}<br><small>${reach({ email: l.contact_email ?? l.email, phone: l.contact_phone ?? l.phone })}</small></td>
     <td>${statusChip(l.status)} ${priorityChip(l.priority)}${l.account_status === 'approved' ? html` <span class="chip chip-ok" title="Ha un profilo B2B approvato">B2B</span>` : l.account_status === 'pending' ? html` <span class="chip chip-warn" title="Ha chiesto l’accesso B2B">B2B da approvare</span>` : ''}${l.email_ok ? '' : html` <span class="chip chip-err" title="Ha chiesto di non ricevere email">No email</span>`}</td>
     <td>${l.next_action_on ? html`<strong class="${l.next_action_on < today ? 'field-error' : ''}">${day(l.next_action_on)}</strong><br><small class="muted">${l.next_action ?? ''} · ${dueLabel(l.next_action_on, today)}</small>` : html`<span class="muted">—</span>`}${l.next_appointment ? html`<br><small>📅 ${day(l.next_appointment)}</small>` : ''}</td>
-    <td>${l.last_contact_on ? day(l.last_contact_on) : html`<span class="muted">mai</span>`}</td></tr>`)}
+    <td>${l.last_contact_on ? day(l.last_contact_on) : html`<span class="muted">mai</span>`}</td>
+    <td class="lead-actions"><div class="lead-quick-row">${quickBtn(l.id, 'contacted', 'Contattata', { list: true, cls: 'btn-gold', title: 'Segna che l’hai contattata: chiude il richiamo' })}${quickBtn(l.id, 'noanswer:3', 'Non risponde', { list: true, title: 'Non ha risposto: richiamala fra 3 giorni' })}${quickBtn(l.id, 'snooze:3', '+3 g', { list: true, title: 'Sposta il richiamo a fra 3 giorni' })}${quickBtn(l.id, 'snooze:7', '+1 sett', { list: true, title: 'Sposta il richiamo a fra una settimana' })}
+      <details class="lead-more"><summary class="btn btn-sm btn-outline">Altro</summary><div class="lead-pop lead-quick-pop">${quickBtn(l.id, 'snooze:14', '+2 settimane', { list: true })}${quickBtn(l.id, 'snooze:30', '+1 mese', { list: true })}${quickBtn(l.id, 'replied', 'Ha risposto', { list: true })}${l.next_action_on ? quickBtn(l.id, 'done', 'Richiamo fatto', { list: true }) : ''}${l.status === 'lost' ? '' : quickBtn(l.id, 'lost', 'Non interessata', { list: true })}${quickBtn(l.id, 'delete', 'Cancella', { list: true, cls: 'btn-link-danger', confirm: `Cancellare ${l.company} con i suoi referenti e il registro? Non si può tornare indietro.` })}</div></details></div></td></tr>`)}
   </tbody></table></div></form>
   <p class="small muted">${total === 1 ? '1 contatto' : `${total} contatti`}${pages > 1 ? ` · pagina ${page} di ${pages}` : ''}</p>
   ${pages > 1 ? html`<div class="btn-row">${page > 1 ? html`<a class="btn btn-sm btn-outline" href="/admin/leads${qs(f, { page: page - 1 })}">← Prima</a>` : ''}${page < pages ? html`<a class="btn btn-sm btn-outline" href="/admin/leads${qs(f, { page: page + 1 })}">Dopo →</a>` : ''}</div>` : ''}`
@@ -227,6 +238,7 @@ ${fresh ? html`<div class="notice ${fresh.sent ? 'notice-ok' : 'notice-err'}" ro
     : (fresh.sent ? html`Profilo creato e approvato. Ho mandato all’agenzia l’email per <strong>scegliere la password</strong>.` : html`Profilo creato e approvato. <strong>Manda tu all’agenzia</strong> il collegamento per scegliere la password.`)}</p>
   <p class="small"><strong>Collegamento personale</strong> <em class="muted">(${fresh.kind === 'invite' ? 'lo ritrovi sempre in Clienti › Partner › Inviti, con «Copia link», finché è valido' : 'si vede solo adesso'}${fresh.kind === 'invite' ? '' : `: vale 7 giorni e una volta sola; ricrearlo: «Password dimenticata?» dell’agenzia`})</em></p>
   <p class="copy-line"><input class="copy-field" id="fresh-link" readonly data-select-all value="${fresh.url}" aria-label="Collegamento personale"><button class="btn btn-outline btn-sm" type="button" data-copy="#fresh-link" data-copied="Copiato">Copia</button></p></div>` : ''}
+<div class="btn-row lead-quick lead-quickbar" aria-label="Azioni rapide">${quickBtn(l.id, 'contacted', 'Contattata', { cls: 'btn-gold', title: 'Segna che l’hai contattata: chiude il richiamo' })}${quickBtn(l.id, 'noanswer:3', 'Non risponde', { title: 'Non ha risposto: richiamala fra 3 giorni' })}${quickBtn(l.id, 'replied', 'Ha risposto')}${quickBtn(l.id, 'snooze:3', '+3 giorni')}${quickBtn(l.id, 'snooze:7', '+1 settimana')}${l.status === 'lost' ? '' : quickBtn(l.id, 'lost', 'Non interessata')}${quickBtn(l.id, 'delete', 'Cancella', { cls: 'btn-link-danger', confirm: `Cancellare ${l.company} con i suoi referenti, appuntamenti e registro? Non si può tornare indietro.` })}</div>
 <div class="lead-grid">
   <div class="lead-stack">
     <section class="card pad lead-card" id="prossima"><h2>Prossima azione</h2>
