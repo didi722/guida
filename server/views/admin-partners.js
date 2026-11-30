@@ -3,6 +3,7 @@ import { makeT } from '../i18n.js';
 import { partyCompact, partyOfBooking } from '../party.js';
 import { accountTiers, tierInputOf } from '../policy.js';
 import { tierSentences } from '../policyText.js';
+import { BRACKETS, SERVICES, accountHourlyPrices, partnerRate, partnerTerms } from '../rates.js';
 import { accountPrices, unitPriceFor } from '../pricing.js';
 import { addDays, fmtDate, localToInstant, nowRome } from '../time.js';
 import { formatMoney } from '../util.js';
@@ -51,7 +52,7 @@ export function partnersPage(ctx, { items, filter }) {
 ${items.length
   ? html`<div class="card table-wrap"><table class="table"><thead><tr><th>Azienda</th><th>Referente</th><th>Stato</th><th>Condizioni</th><th class="num">Prenotazioni</th></tr></thead><tbody>
     ${items.map((a) => {
-      const prices = Object.keys(accountPrices(a)).length;
+      const prices = Object.keys(accountPrices(a)).length + Object.values(accountHourlyPrices(a)).reduce((n, s) => n + s.prices.filter(Boolean).length + (s.extra ? 1 : 0), 0);
       const vat = app.vat.summary(a);
       return html`<tr><td><a href="/admin/partners/${a.id}"><strong>${a.company}</strong></a><br><small class="muted">${vatLabel(a)}</small> ${vatBadge(vat)}${a.referrer ? html`<br><small class="muted">segnalata da ${a.referrer}</small>` : ''}</td><td>${a.contact_name}<br><small class="muted">${a.email}</small></td>
       <td><span class="chip ${a.status === 'approved' ? 'chip-ok' : a.status === 'pending' ? 'chip-warn' : 'chip-err'}">${ST[a.status]}</span></td>
@@ -68,6 +69,10 @@ export function partnerDetailPage(ctx, a, { bookings, others, team = [], openOpt
   const tours = content.tours.filter((x) => x.pricing !== 'hourly' && x.audience === 'b2b'); // il listino dedicato riguarda i tour B2B
   const hourlyServices = content.tours.some((x) => x.pricing === 'hourly' && x.audience === 'b2b');
   const dedicated = accountPrices(a);
+  const rates = app.rates.get();
+  const hourlyServiceKeys = SERVICES.filter((s) => app.rates.has(s, 'b2b'));
+  const terms = partnerTerms(a);
+  const tIt = makeT('it');
   const custom = !!(a.cancel_policy_json || a.cancel_hours != null);
   const tiers = accountTiers(cfg, a);
   const rows = tierInputOf(custom ? tiers : null);
@@ -144,9 +149,27 @@ export function partnerDetailPage(ctx, a, { bookings, others, team = [], openOpt
   </tbody></table></div>
   <div class="btn-row"><button class="btn btn-gold" type="submit">Salva il listino</button></div>
 </form>
-${hourlyServices ? html`<p class="muted small">I servizi a ore (guida, assistente, tour leader, meet &amp; greet) non hanno un prezzo per tour: per questo partner valgono le <a href="/admin/rates">Tariffe a ore</a> con lo <strong>sconto su tutto il listino</strong>${a.discount_percent ? ` del ${a.discount_percent}%` : ' (oggi nessuno)'} indicato sopra, applicato alle tariffe agenzie di ogni scaglione (arrotondato ai 5 € successivi).</p>` : ''}
+<h2 class="h-sub spaced" id="tariffe-ore">Tariffe a ore dedicate</h2>
+<form class="card pad form" method="post" action="/admin/partners/${a.id}/hourly-prices">
+  <p class="muted">Per i servizi a ore (guida, assistente, tour leader, meet &amp; greet) scrivi, scaglione per scaglione, <strong>quanto paga questo partner</strong>. <strong>Lascia vuoto</strong> per applicare la <a href="/admin/rates">tariffa agenzie</a>${a.discount_percent ? ` meno lo sconto del ${a.discount_percent}% (arrotondato ai 5 € successivi)` : ' (oggi questo partner non ha nessuno sconto)'}. Festivi, notturno e auricolari si calcolano sulla cifra dedicata, come per tutti.</p>
+  <div class="table-wrap"><table class="table price-table"><thead><tr><th>Servizio</th><th class="num">Tariffa agenzie</th><th class="num">Prezzo dedicato (€)</th><th class="num">Applicato</th></tr></thead><tbody>
+    ${hourlyServiceKeys.map((s) => {
+      const base = rates.services[s].b2b;
+      const own = terms.hourly[s];
+      const applied = partnerRate(rates, s, terms);
+      const withoutOwn = partnerRate(rates, s, a.discount_percent);
+      const line = (label, key, baseCents, ownCents, appliedCents, placeholder) => html`<tr><td>${label}</td><td class="num muted">${eur(baseCents)}</td>
+        <td class="num"><input class="price-input" name="hp_${s}_${key}" inputmode="decimal" autocomplete="off" value="${euroInput(ownCents)}" placeholder="${euroInput(placeholder)}" aria-label="Prezzo dedicato: ${tIt(`hourly.s.${s}`)}, ${label}"></td>
+        <td class="num"><strong>${eur(appliedCents)}</strong>${ownCents ? html` <span class="chip chip-accent">dedicato</span>` : ''}</td></tr>`;
+      return html`<tr class="price-group"><th colspan="4">${tIt(`hourly.s.${s}`)}</th></tr>
+      ${BRACKETS[s].map((h, i) => line(tIt(`hourly.b.${h}`), i, base.prices[i], own?.prices[i] ?? null, applied.prices[i], withoutOwn.prices[i]))}
+      ${line(tIt('hourly.b.extra'), 'extra', base.extra, own?.extra ?? null, applied.extra, withoutOwn.extra)}`;
+    })}
+  </tbody></table></div>
+  <div class="btn-row"><button class="btn btn-gold" type="submit">Salva le tariffe a ore</button></div>
+</form>
 ${others.length
-  ? html`<form class="inline-form copy-form" method="post" action="/admin/partners/${a.id}/prices"><input type="hidden" name="action" value="copy"><label class="small muted">Copia il listino da</label> <select name="copy_from">${copyOptions}</select> <button class="btn btn-outline btn-sm" type="submit" data-confirm="Sostituire il listino di ${a.company} con quello scelto?">Copia</button></form>`
+  ? html`<form class="inline-form copy-form" method="post" action="/admin/partners/${a.id}/prices"><input type="hidden" name="action" value="copy"><label class="small muted">Copia il listino da</label> <select name="copy_from">${copyOptions}</select> <button class="btn btn-outline btn-sm" type="submit" data-confirm="Sostituire il listino e le tariffe a ore di ${a.company} con quelli scelti?">Copia</button></form>`
   : ''}
 
 <h2 class="h-sub spaced" id="opzioni">Opzioni (data trattenuta senza pagare)</h2>

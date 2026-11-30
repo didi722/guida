@@ -4,7 +4,7 @@ import { freeCancelHours, unitPriceFor } from '../bookings.js';
 import { fmtDate, fmtMonth } from '../time.js';
 import { formatMoney } from '../util.js';
 import { LANGS, LANG_META, localeOf } from '../langs.js';
-import { minHours, openTo, parseServiceRecord } from '../rates.js';
+import { minHours, openTo, parseServiceRecord, partnerTerms } from '../rates.js';
 import { invitePercentFor } from '../invites.js';
 import { MEDIA_NAME, smallName } from '../media.js';
 import { actorOf } from '../team.js';
@@ -88,7 +88,7 @@ export function priceParts(ctx, tour) {
   if (tour.pricing === 'hourly') {
     // servizi a ore: «da 200 € / 2 ore» (scegli tu la durata) oppure «290 € / 3 ore» (durata fissa); festivi e notturno si aggiungono dopo
     const hours = startHours(tour);
-    const q = ctx.app.rates.quote({ service: tour.service, channel, hours, pax: 1, discountPercent: channel === 'b2b' ? (ctx.acct?.discount_percent ?? 0) : 0 });
+    const q = ctx.app.rates.quote({ service: tour.service, channel, hours, pax: 1, discountPercent: channel === 'b2b' ? partnerTerms(ctx.acct) : 0 });
     const unit = q.ok ? q.totalCents : 0;
     const money = formatMoney(unit, ctx.lang);
     return { channel, unit, hourly: true, money: tour.chooseHours ? ctx.t('price.from', { price: money }) : money, per: hoursLabel(ctx.t, ctx.lang, hours) };

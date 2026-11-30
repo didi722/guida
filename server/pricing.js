@@ -1,6 +1,6 @@
 // Prezzi, codici sconto e buoni regalo (solo database, nessuna rete).
 import { adultsOnly, partyListeners, partyPriceCents } from './party.js';
-import { applyPartnerDiscount, extraHourOptions } from './rates.js';
+import { applyPartnerDiscount, extraHourOptions, partnerTerms } from './rates.js';
 import { nowRome } from './time.js';
 
 /** Prezzo unitario. B2B: tariffa B2B del tour, meno lo sconto extra dell'account. */
@@ -39,7 +39,7 @@ export function unitPriceFor(tour, channel, account = null) {
 export function hourlyQuote(app, tour, { pax = 1, party = null, channel, account = null, date = null, time = null, hours = null, earpieces = false }) {
   const base = tour.durationMin / 60;
   const h = tour.chooseHours ? Number(hours) : extraHourOptions(tour, channel).includes(Number(hours) - base) ? Number(hours) : base; // le agenzie possono allungare un servizio fisso con ore extra
-  return app.rates.quote({ service: tour.service, channel, hours: h, date, time, pax: party ? partyListeners(party) : pax, earpieces, roundHours: !!tour.roundHours, discountPercent: channel === 'b2b' ? (account?.discount_percent ?? 0) : 0 });
+  return app.rates.quote({ service: tour.service, channel, hours: h, date, time, pax: party ? partyListeners(party) : pax, earpieces, roundHours: !!tour.roundHours, discountPercent: channel === 'b2b' ? partnerTerms(account) : 0 });
 }
 
 /**
