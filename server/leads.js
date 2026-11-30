@@ -573,6 +573,7 @@ export function searchLeads(db, f = {}, { today = nowRome().date, limit = 100, o
     args.push(addDays(today, 7));
   } else if (f.due === 'none') where.push("l.next_action_on IS NULL AND l.status NOT IN ('lost', 'client')");
   if (f.email === 'none') where.push("l.email IS NULL AND NOT EXISTS (SELECT 1 FROM lead_contacts c WHERE c.lead_id = l.id AND c.email IS NOT NULL)");
+  if (f.email === 'has') where.push("(l.email IS NOT NULL OR EXISTS (SELECT 1 FROM lead_contacts c WHERE c.lead_id = l.id AND c.email IS NOT NULL))");
   if (f.email === 'blocked') where.push('l.email_ok = 0');
   if (f.account === 'yes') where.push('l.account_id IS NOT NULL');
   const q = String(f.q ?? '').trim().slice(0, 80);
