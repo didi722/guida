@@ -946,3 +946,36 @@ test('tasti rapidi: contattata, non risponde, ha risposto, rimanda, richiamo fat
     s.close();
   }
 });
+
+test('con una email di presentazione in coda un contatto non risulta più «Da contattare»: sparisce da «Da contattare per primi» e porta «Email in coda»; annullata, torna com’era', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    const lead = L.insertLead(app.db, L.cleanLead({ company: 'Venice Events', email: 'incoming@veniceevents.com' }).value, { nowMs: Date.now() });
+    const other = L.insertLead(app.db, L.cleanLead({ company: 'Park Viaggi', email: 'incoming@parkviaggi.it' }).value, { nowMs: Date.now() });
+    const first = (page) => page.split('Da contattare per primi')[1] ?? '';
+    let today1 = await text(await admin('/admin/leads/today'));
+    assert.match(first(today1), /Venice Events/);
+    assert.match(first(today1), /Park Viaggi/);
+
+    const c = M.composeEmail(app, { lead, contact: null, template: 'presentation' });
+    const email = M.queueEmail(app.db, { leadId: lead.id, to: c.to, template: 'presentation', lang: c.lang, subject: c.subject, body: c.body, sendAfter: Date.now() + 3_600_000 });
+    today1 = await text(await admin('/admin/leads/today'));
+    assert.doesNotMatch(first(today1), /Venice Events/, 'con l’email in coda non è da contattare');
+    assert.match(first(today1), /Park Viaggi/);
+    assert.equal(L.toContact(app.db).map((x) => x.company).join(), 'Park Viaggi');
+    const list = await text(await admin('/admin/leads'));
+    assert.match(list, /<span class="chip chip-warn" title="Una email di presentazione è in coda: partirà da sola">Email in coda<\/span>/);
+    assert.equal((list.match(/Email in coda<\/span>/g) ?? []).length, 1, 'solo il contatto con l’email in coda');
+    const page = await text(await admin(`/admin/leads/${lead.id}`));
+    assert.match(page, /<p class="lead-chips"><span class="chip chip-warn"[^>]*>Email in coda<\/span>/);
+
+    // annullata: torna «Da contattare»
+    assert.equal(M.cancelEmail(app.db, email.id), true);
+    assert.match(first(await text(await admin('/admin/leads/today'))), /Venice Events/);
+    assert.doesNotMatch(await text(await admin('/admin/leads')), /Email in coda<\/span>/);
+    assert.match(await text(await admin(`/admin/leads/${lead.id}`)), /<p class="lead-chips"><span class="chip ">Da contattare<\/span>/);
+  } finally {
+    s.close();
+  }
+});
