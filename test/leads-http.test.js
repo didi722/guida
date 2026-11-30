@@ -979,3 +979,24 @@ test('con una email di presentazione in coda un contatto non risulta più «Da c
     s.close();
   }
 });
+
+test('«Da contattare» (scheda e conteggio) non include chi ha una presentazione in coda; filtro «Con email in coda»', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    const a = L.insertLead(app.db, L.cleanLead({ company: 'Venice Events', email: 'incoming@veniceevents.com' }).value, { nowMs: Date.now() });
+    L.insertLead(app.db, L.cleanLead({ company: 'Park Viaggi', email: 'incoming@parkviaggi.it' }).value, { nowMs: Date.now() });
+    L.insertLead(app.db, L.cleanLead({ company: 'Senza Mail' }).value, { nowMs: Date.now() });
+    const names = (page) => [...page.matchAll(/<td><div class="lead-first">[^]*?<a href="\/admin\/leads\/\d+">([^<]+)<\/a>/g)].map((m) => m[1]);
+    assert.deepEqual(names(await text(await admin('/admin/leads?status=new&email=has'))).sort(), ['Park Viaggi', 'Venice Events']);
+    const c = M.composeEmail(app, { lead: a, contact: null, template: 'presentation' });
+    M.queueEmail(app.db, { leadId: a.id, to: c.to, template: 'presentation', lang: c.lang, subject: c.subject, body: c.body, sendAfter: Date.now() + 3_600_000 });
+    assert.deepEqual(names(await text(await admin('/admin/leads?status=new&email=has'))), ['Park Viaggi'], 'da contattare con indirizzo: quelli a cui scrivere ancora');
+    assert.deepEqual(names(await text(await admin('/admin/leads?email=queued'))), ['Venice Events']);
+    assert.equal(L.leadCounts(app.db).by.new, 2, 'il numero accanto a «Da contattare»');
+    assert.equal(L.leadCounts(app.db).total, 3, 'ma «Tutti» li conta tutti');
+    assert.match(await text(await admin('/admin/leads')), /<option value="queued" >Con email in coda<\/option>/);
+  } finally {
+    s.close();
+  }
+});

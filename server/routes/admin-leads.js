@@ -122,7 +122,7 @@ export function adminLeadsRouter(app) {
     const q = req.query;
     const filters = {
       status: STATUSES.includes(q.status) ? q.status : '', q: cleanText(q.q, 80), kind: KIND_LABEL[q.kind] ? q.kind : '', country: /^[A-Za-z]{2}$/.test(q.country ?? '') ? String(q.country).toUpperCase() : '',
-      priority: PRIORITY_LABEL[q.priority] ? q.priority : '', due: ['overdue', 'today', 'week', 'none'].includes(q.due) ? q.due : '', source: cleanText(q.source, 120), email: ['has', 'none', 'blocked'].includes(q.email) ? q.email : '',
+      priority: PRIORITY_LABEL[q.priority] ? q.priority : '', due: ['overdue', 'today', 'week', 'none'].includes(q.due) ? q.due : '', source: cleanText(q.source, 120), email: ['has', 'none', 'blocked', 'queued'].includes(q.email) ? q.email : '',
       sort: ['company', 'priority', 'recent', 'created', 'last'].includes(q.sort) ? q.sort : '',
     };
     const pageSize = 100;
