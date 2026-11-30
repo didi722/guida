@@ -403,6 +403,40 @@ export function snooze(db, leadId, days, nowMs = Date.now()) {
   return setNextAction(db, leadId, { on: addDays(today, Math.min(365, Math.floor(days))), text: lead.next_action ?? '' }, nowMs);
 }
 
+/** I tasti rapidi dell'elenco, di «Oggi» e della scheda: il codice è «azione» o «azione:giorni». */
+export const QUICK_ACTIONS = ['contacted', 'noanswer', 'replied', 'snooze', 'done', 'lost'];
+const QUICK_RE = /^(contacted|noanswer|replied|snooze|done|lost)(?::(\d{1,3}))?$/;
+
+/**
+ * Un'azione con un tocco, senza aprire la scheda:
+ *  - `contacted[:N]` «contattata»: finisce nel registro (aggiorna l'ultimo contatto e, se era da contattare, lo stato), chiude un richiamo scaduto; con N fissa un richiamo fra N giorni;
+ *  - `noanswer[:N]` «non ha risposto»: come sopra, con richiamo fra N giorni (3 se manca);
+ *  - `replied` «ha risposto»: nel registro, e il contatto passa a «In dialogo»;
+ *  - `snooze:N` sposta il richiamo a fra N giorni; `done` lo toglie; `lost` «non interessata».
+ * @returns {string|null} il codice dell'azione fatta (per dirlo a chi ha premuto), o null se il codice non vale o il contatto non c'è
+ */
+export function quickAction(db, leadId, code, nowMs = Date.now()) {
+  const m = QUICK_RE.exec(String(code ?? ''));
+  const lead = getLead(db, leadId);
+  if (!m || !lead) return null;
+  const [, what, n] = m;
+  const days = n ? Math.min(365, Number(n)) : 0;
+  const today = nowRome(nowMs).date;
+  const again = (def) => {
+    const d = days || def;
+    return d > 0 ? { nextOn: addDays(today, d), nextAction: 'Ricontattare' } : {};
+  };
+  if (what === 'contacted') logActivity(db, leadId, { kind: 'message', title: 'Segnata come contattata', ...again(0), nowMs });
+  else if (what === 'noanswer') logActivity(db, leadId, { kind: 'no_answer', title: 'Non ha risposto', ...again(3), nowMs });
+  else if (what === 'replied') logActivity(db, leadId, { kind: 'reply', title: 'Ha risposto', nowMs });
+  else if (what === 'snooze') {
+    if (!(days > 0)) return null;
+    snooze(db, leadId, days, nowMs);
+  } else if (what === 'done') setNextAction(db, leadId, { on: '', text: lead.next_action ?? '' }, nowMs);
+  else setStatus(db, leadId, 'lost', { nowMs, why: 'Segnata come non interessata (tasto rapido)' });
+  return what;
+}
+
 /** Annulla le email ancora in coda per un contatto (tutte, o solo quelle «a freddo»: presentazione e solleciti). @returns {number} quante */
 export function cancelQueued(db, leadId, note, { cold = false } = {}) {
   return db.prepare(`UPDATE lead_emails SET status = 'cancelled', note = ? WHERE lead_id = ? AND status = 'queued' ${cold ? "AND template IN ('presentation', 'followup')" : ''}`).run(note, leadId).changes;

@@ -6,7 +6,7 @@ import { send } from '../http.js';
 import {
   APPT_LABEL, COLD_STATUSES, KIND_LABEL, LeadError, MANUAL_ACTIVITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, accountOf, accountStats, addAppointment, addContact, addRegistered, allowEmail, cancelAppointment, cleanContact, cleanLead, completeAppointment, countriesUsed,
   deleteLead, dueLeads, duplicateIndex, getAppointment, getContact, getLead, importLeads, insertLead, leadAppointments, leadCounts, leadsCsv, listContacts, logActivity, optOut, overlapCount, parseImport, plannedAppointments, recipients,
-  removeContact, searchLeads, setMainContact, setNextAction, setStatus, snooze, sourcesUsed, syncAccounts, timeline, toContact, unlinkedAccounts, updateAppointment, updateContact, updateLead,
+  quickAction, removeContact, searchLeads, setMainContact, setNextAction, setStatus, snooze, sourcesUsed, syncAccounts, timeline, toContact, unlinkedAccounts, updateAppointment, updateContact, updateLead,
 } from '../leads.js';
 import { composeEmail, leadEmails, queueEmail, queuedCount, sendSettings } from '../leadMail.js';
 import { addDays, isDate, localToInstant, nowRome } from '../time.js';
@@ -19,6 +19,7 @@ const FLASH = {
   saved: 'Dati salvati.',
   logged: 'Salvato nel registro.',
   next: 'Prossima azione salvata.',
+  quick: (q) => ({ contacted: 'Segnata come contattata.', noanswer: 'Registrato: non ha risposto.', replied: 'Registrato: ha risposto.', snooze: 'Richiamo spostato.', done: 'Richiamo tolto.', lost: 'Segnata come non interessata.' })[q.w] ?? 'Fatto.',
   status: 'Stato cambiato.',
   contact: 'Referente salvato.',
   contactRemoved: 'Referente tolto.',
@@ -334,6 +335,19 @@ export function adminLeadsRouter(app) {
     if (!lead) return next();
     snooze(db, lead.id, int(req.body.days) ?? 0);
     res.redirect(303, withOk(dest(req.body.back, lead.id), 'next'));
+  });
+  // i tasti rapidi: un tocco dall'elenco, da «Oggi» o dalla scheda; si torna dov'eri (l'elenco con i suoi filtri, «Oggi» o la scheda)
+  r.post('/leads/:id/quick', form, (req, res, next) => {
+    const lead = lead404(req);
+    if (!lead) return next();
+    const list = 'return' in req.body ? `/admin/leads${retQs(req.body.return)}` : '';
+    const here = list || dest(req.body.back, lead.id);
+    if (String(req.body.q) === 'delete') {
+      deleteLead(db, lead.id);
+      return res.redirect(303, withOk(list || '/admin/leads', 'deleted'));
+    }
+    const done = quickAction(db, lead.id, req.body.q);
+    res.redirect(303, done ? withOk(here, `quick&w=${done}`) : here);
   });
   r.post('/leads/:id/log', form, (req, res, next) => {
     const lead = lead404(req);
