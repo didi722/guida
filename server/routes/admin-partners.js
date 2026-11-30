@@ -7,6 +7,7 @@ import { makeT } from '../i18n.js';
 import { billingProblem, readBilling } from '../billing.js';
 import { MAX_HOURS, MAX_TIERS, validateTiers } from '../policy.js';
 import { accountPrices } from '../pricing.js';
+import { BRACKETS, SERVICES } from '../rates.js';
 import { listMembers, removeMember } from '../team.js';
 import { cleanText, parseEuros } from '../util.js';
 import { partnerDetailPage, partnersPage } from '../views/admin-partners.js';
@@ -17,6 +18,7 @@ const FLASH = {
   partner: 'Condizioni aggiornate.',
   approved: 'Partner approvato: gli ho inviato un’email.',
   prices: 'Listino aggiornato.',
+  hourly: 'Tariffe a ore salvate.',
   policy: 'Politica di annullo aggiornata.',
   copied: 'Copiato.',
   options: 'Opzioni aggiornate.',
@@ -122,7 +124,7 @@ export function adminPartnersRouter(app) {
     if (req.body.action === 'copy') {
       const from = get(req.body.copy_from);
       if (!from) return res.redirect(303, here(a.id, 'err', 'copy'));
-      db.prepare('UPDATE accounts SET prices_json = ? WHERE id = ?').run(from.prices_json, a.id);
+      db.prepare('UPDATE accounts SET prices_json = ?, hourly_prices_json = ? WHERE id = ?').run(from.prices_json, from.hourly_prices_json, a.id);
       return res.redirect(303, here(a.id, 'ok', 'copied'));
     }
     const list = {};
@@ -137,6 +139,27 @@ export function adminPartnersRouter(app) {
     for (const [slug, cents] of Object.entries(accountPrices(a))) if (!content.tours.some((t) => t.slug === slug) && content.tour(slug)) list[slug] = cents;
     db.prepare('UPDATE accounts SET prices_json = ? WHERE id = ?').run(Object.keys(list).length ? JSON.stringify(list) : null, a.id);
     res.redirect(303, here(a.id, 'ok', 'prices'));
+  });
+
+  // tariffe a ore dedicate: una cifra per scaglione e per l'ora in più (vuoto = tariffa agenzie meno lo sconto)
+  r.post('/partners/:id/hourly-prices', form, (req, res, next) => {
+    const a = get(req.params.id);
+    if (!a) return next();
+    const list = {};
+    for (const s of SERVICES.filter((x) => app.rates.has(x, 'b2b'))) {
+      const read = (key) => {
+        const raw = String(req.body[key] ?? '').trim();
+        if (!raw) return { ok: true, cents: null };
+        const cents = parseEuros(raw);
+        return cents != null && cents > 0 && cents <= 10_000_000 ? { ok: true, cents } : { ok: false };
+      };
+      const prices = BRACKETS[s].map((_, i) => read(`hp_${s}_${i}`));
+      const extra = read(`hp_${s}_extra`);
+      if (!extra.ok || prices.some((p) => !p.ok)) return res.redirect(303, `${here(a.id, 'err', 'price')}#tariffe-ore`);
+      if (extra.cents != null || prices.some((p) => p.cents != null)) list[s] = { prices: prices.map((p) => p.cents), extra: extra.cents };
+    }
+    db.prepare('UPDATE accounts SET hourly_prices_json = ? WHERE id = ?').run(Object.keys(list).length ? JSON.stringify(list) : null, a.id);
+    res.redirect(303, `${here(a.id, 'ok', 'hourly')}#tariffe-ore`);
   });
 
   // opzioni: può opzionare, durata fissa, massimo di opzioni aperte

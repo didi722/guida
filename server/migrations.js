@@ -863,6 +863,11 @@ const V43_INVITE_LINK = `
 ALTER TABLE partner_invites ADD COLUMN token_enc TEXT;
 `;
 
+const V44_HOURLY_PRICES = `
+-- Tariffe a ore dedicate a un partner: { "guide": { "prices": [16000, null, null], "extra": null }, ... } (centesimi; null = tariffa agenzie meno lo sconto).
+ALTER TABLE accounts ADD COLUMN hourly_prices_json TEXT;
+`;
+
 const V39_INVOICE_BATCHES = `
 -- «Paga tutto lo scaduto»: un solo pagamento con carta per più fatture dell'agenzia. Ogni riga ricorda quanto si chiedeva per fattura,
 -- così, se nel frattempo una è stata saldata in un altro modo, la sua quota si rimborsa.
@@ -966,6 +971,8 @@ export const MIGRATIONS = [
   V42_DROP_GOOGLE_REVIEWS,
   // v43 — copia cifrata del collegamento degli inviti, per ricopiarlo
   V43_INVITE_LINK,
+  // v44 — tariffe a ore dedicate a un partner
+  V44_HOURLY_PRICES,
 ];
 
 export function migrate(db) {

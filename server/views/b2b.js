@@ -8,7 +8,7 @@ import { partyCompact, partyOfBooking } from '../party.js';
 import { isSimplePolicy, tierSentencesHours } from '../policyText.js';
 import { daysInMonth, fmtDate, fmtInstant, fmtMonth, nowRome } from '../time.js';
 import { formatMoney } from '../util.js';
-import { SERVICES, openTo } from '../rates.js';
+import { SERVICES, openTo, partnerTerms } from '../rates.js';
 import { payState } from '../invoicePayments.js';
 import { page } from './layout.js';
 import { billingFields, phoneField } from './fields.js';
@@ -549,7 +549,7 @@ export function ratesPage(ctx, { acct }) {
   <div class="card pad"><h2>${t('partner.terms.title')}</h2>${termsFacts(ctx, acct)}</div>
   ${rateServices.length
     ? html`<h2 class="h-sub spaced">${t('hourly.ratesYours')}</h2><p class="muted sub-lead">${t('b2b.ratesPartnerLead')}</p>
-    ${ratesBlock(ctx, { channel: 'b2b', services: rateServices, discountPercent: acct.discount_percent ?? 0 })}`
+    ${ratesBlock(ctx, { channel: 'b2b', services: rateServices, discountPercent: partnerTerms(acct) })}`
     : ''}
   ${fixedTours.length ? html`<h2 class="h-sub spaced">${t('partner.rates.fixed')}</h2>${fixedRatesTable(ctx, acct, fixedTours)}` : ''}
 </div></section>`;

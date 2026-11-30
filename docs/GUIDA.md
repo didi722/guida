@@ -297,7 +297,7 @@ In ogni modulo che chiede le persone (la scheda del tour, il pagamento, la modif
 - Le età (12 e 3) e la percentuale (50%) stanno nel file `server/party.js`; i testi dei contatori in **Sito › Testi** (chiavi `party.*`).
 
 ### Prezzi dedicati a un partner
-**Clienti › Partner** › il partner › **Listino dedicato**: per ogni tour puoi scrivere il prezzo che **solo quel partner** paga. Lascia vuoto per applicare la tariffa del tour meno lo sconto percentuale del partner, se c'è. Qui compaiono solo i **tour B2B**. Puoi **copiare il listino da un altro partner**.
+**Clienti › Partner** › il partner › **Listino dedicato**: per ogni tour puoi scrivere il prezzo che **solo quel partner** paga. Lascia vuoto per applicare la tariffa del tour meno lo sconto percentuale del partner, se c'è. Qui compaiono solo i **tour B2B**; per i servizi a ore c'è **Tariffe a ore dedicate**, sotto (vedi [Listino dedicato](#listino-dedicato)). Puoi **copiare il listino da un altro partner** (copia anche le tariffe a ore).
 
 **Quale prezzo vale per un partner?** In quest'ordine: 1) il **prezzo dedicato** per quel tour B2B (così com'è scritto); 2) altrimenti la **tariffa** del tour B2B meno lo **sconto %** del partner (se c'è), arrotondato al multiplo di 5 € successivo e mai oltre la tariffa. Nella colonna *Applicato* vedi sempre il prezzo che il partner vedrà.
 
@@ -678,7 +678,14 @@ Si **rivede quando si vuole** dalla pagina **Guida e FAQ** (pulsante nella *Pano
 **Per vederlo come lo vede un'agenzia nuova** apri la sandbox ([SIMULAZIONI](SIMULAZIONI.md)): *Serenissima Travel* (`elena@serenissima-travel.example`) è approvata e **non ha ancora visto il giro**. Se la tua sandbox è di prima di questa funzione, **al riavvio** (`npm run sandbox`) l'agenzia viene aggiunta da sola, senza toccare gli altri dati.
 
 ### Listino dedicato
-Nella stessa pagina, **Listino dedicato**: scrivi il prezzo per ogni **tour B2B** (vuoto = la tariffa del tour, meno lo sconto % se c'è). **Salva il listino**. I servizi **a ore** non compaiono qui: il loro prezzo viene da **Sito › Tariffe a ore**, con lo sconto % del partner. *Copia il listino da…* parte da un altro partner.
+Nella stessa pagina, **Listino dedicato**: scrivi il prezzo per ogni **tour B2B** a prezzo fisso (vuoto = la tariffa del tour, meno lo sconto % se c'è). **Salva il listino**. *Copia il listino da…* parte da un altro partner e copia anche le tariffe a ore.
+
+**Tariffe a ore dedicate** (subito sotto): per **guida, assistente in loco, tour leader e meet & greet** scrivi, **scaglione per scaglione** (per esempio guida 2, 4 e 8 ore) e per l'**ora in più**, quanto paga **solo quel partner**. **Salva le tariffe a ore**.
+- **Vuoto = la tariffa agenzie** di *Sito › Tariffe a ore*, **meno lo sconto %** del partner (arrotondato ai 5 € successivi). Una cifra dedicata invece **non si sconta ancora**: vale così com'è.
+- Puoi dedicare **solo qualche cifra** (per esempio solo il meet & greet): le altre restano com'erano.
+- **Festivi, notturno e auricolari** si calcolano sulla cifra dedicata, come per tutti; un servizio più lungo di uno scaglione usa lo scaglione e l'ora in più dedicati.
+- L'agenzia vede **le sue cifre** nelle tabelle di *Tariffe e condizioni*, nel calcolatore e nel prezzo di ogni prenotazione e preventivo. Le prenotazioni **già fatte non cambiano**.
+- La colonna **Applicato** mostra cosa pagherà; il segno *dedicato* distingue le cifre scritte da te.
 
 ### Politica di annullo per ogni partner
 Sotto **Politica di annullo** decidi fino a **3 scaglioni**: «fino a *N giorni/ore* prima dell'inizio: rimborso *X*%». Esempio: *fino a 7 giorni prima 100%; fino a 3 giorni prima 50%*; dopo l'ultimo scaglione **non si rimborsa nulla**.

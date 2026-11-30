@@ -1,6 +1,6 @@
 // Tariffe a ore: tabelle delle tariffe, supplementi e pagina del calcolatore (preventivo + orari liberi).
 import { html, raw } from '../html.js';
-import { parseDayList, rateRows, hourOptions, minHours } from '../rates.js';
+import { parseDayList, partnerTerms, rateRows, hourOptions, minHours } from '../rates.js';
 import { localeOf } from '../langs.js';
 import { formatMoney } from '../util.js';
 import { page } from './layout.js';
@@ -39,12 +39,12 @@ const dayWords = (t, lang, text, sundays = false) =>
   ].join(lang === 'ja' ? '、' : ', ');
 
 /**
- * Una tabella di tariffe (scaglioni + ora in più) per un servizio. `discountPercent`: sconto del partner, già applicato.
+ * Una tabella di tariffe (scaglioni + ora in più) per un servizio. `discountPercent`: le condizioni del partner (sconto e cifre dedicate, vedi partnerTerms), già applicate.
  * `onlyHours` limita le righe a certi scaglioni (la pagina pubblica per le agenzie mostra solo la guida a 2 e 4 ore) e `extra: false` toglie l'ora in più.
  */
 export function rateCard(ctx, { service, channel, discountPercent = 0, account = null, onlyHours = null, extra = true }) {
   const { t, lang, app } = ctx;
-  const data = rateRows(app.rates.get(), service, channel, account?.discount_percent ?? discountPercent);
+  const data = rateRows(app.rates.get(), service, channel, account ? partnerTerms(account) : discountPercent);
   if (!data) return '';
   if (onlyHours) data.rows = data.rows.filter((r) => onlyHours.includes(r.hours));
   if (!data.rows.length) return '';
@@ -150,7 +150,7 @@ export function hourlyPage(ctx, { products, product, channel, values, quote, slo
     : quote?.ok ? html`<p class="muted spaced">${t('hourly.quote.pickDate')}</p>` : ''}</div>
 
   <h2 class="h-sub spaced">${isB2b ? t('hourly.ratesYours') : t('hourly.rates')}</h2>
-  ${ratesBlock(ctx, { channel, services: isB2b ? services : [product.service], discountPercent: isB2b ? (ctx.acct?.discount_percent ?? 0) : 0 })}
+  ${ratesBlock(ctx, { channel, services: isB2b ? services : [product.service], discountPercent: isB2b ? partnerTerms(ctx.acct) : 0 })}
 </div></section>`
     : html`<section class="page-head"><div class="wrap narrow center"><h1>${title}</h1><p class="lead">${t('hourly.err.service')}</p><p class="btn-row center"><a class="btn btn-gold" href="${u('/contact')}">${t('nav.contact')}</a></p></div></section>`;
   return page(ctx, { title, description: lead, path: `/${lang}/hourly`, body, scripts: raw(`<script src="/js/hourly.js?v=${app.assetVersion}" defer></script>`), activeNav: isB2b ? 'book' : 'tours', area: areaOf(ctx) });

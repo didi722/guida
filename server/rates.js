@@ -156,15 +156,44 @@ export function hourOptions(service) {
 }
 
 /**
- * Le tariffe che paga un partner per un servizio (scaglioni e ora extra): la tariffa agenzie, meno lo sconto % del partner se ce l'ha
- * (ogni cifra arrotondata ai 5 € successivi, mai oltre la tariffa agenzie).
+ * Le cifre dedicate di un partner per le tariffe a ore (colonna `hourly_prices_json`): { servizio: { prices: [centesimi|null per scaglione], extra: centesimi|null } }.
+ * Solo cifre valide; un servizio senza cifre dedicate non compare.
  */
-export function partnerRate(rates, service, discountPercent = 0) {
+export function accountHourlyPrices(account) {
+  const out = {};
+  if (!account?.hourly_prices_json) return out;
+  try {
+    const raw = JSON.parse(account.hourly_prices_json);
+    for (const service of SERVICES) {
+      const r = raw?.[service];
+      if (!r) continue;
+      const ok = (n) => (Number.isInteger(n) && n > 0 ? n : null);
+      const prices = BRACKETS[service].map((_, i) => ok(r.prices?.[i]));
+      const extra = ok(r.extra);
+      if (prices.some((p) => p != null) || extra != null) out[service] = { prices, extra };
+    }
+  } catch {
+    return {};
+  }
+  return out;
+}
+
+/** Le condizioni di un partner sulle tariffe a ore: lo sconto % e le cifre dedicate, se ne ha. (Le funzioni qui sotto accettano anche il solo sconto, come numero.) */
+export const partnerTerms = (account) => ({ pct: Number(account?.discount_percent) || 0, hourly: accountHourlyPrices(account) });
+const termsOf = (x) => (x && typeof x === 'object' ? { pct: Number(x.pct) || 0, hourly: x.hourly ?? null } : { pct: Number(x) || 0, hourly: null });
+
+/**
+ * Le tariffe che paga un partner per un servizio (scaglioni e ora extra): per ogni cifra, quella dedicata al partner se c'è; altrimenti la tariffa agenzie,
+ * meno lo sconto % del partner se ce l'ha (arrotondata ai 5 € successivi, mai oltre la tariffa agenzie). `terms`: vedi partnerTerms (o il solo sconto).
+ */
+export function partnerRate(rates, service, terms = 0) {
   const b2b = rates.services[service]?.b2b;
   if (!b2b) return null;
-  const d = Math.min(100, Math.max(0, Number(discountPercent) || 0));
-  if (!(d > 0)) return b2b;
-  return { prices: b2b.prices.map((p) => applyPartnerDiscount(p, d)), extra: applyPartnerDiscount(b2b.extra, d) };
+  const { pct, hourly } = termsOf(terms);
+  const d = Math.min(100, Math.max(0, pct));
+  const own = hourly?.[service];
+  if (!(d > 0) && !own) return b2b;
+  return { prices: b2b.prices.map((p, i) => own?.prices?.[i] ?? applyPartnerDiscount(p, d)), extra: own?.extra ?? applyPartnerDiscount(b2b.extra, d) };
 }
 
 /** La tariffa di un canale: per i privati quella al pubblico, per i partner quella con le loro condizioni (partnerRate). */
@@ -197,7 +226,7 @@ export function quote(rates, { service, channel = 'b2c', hours, date = null, tim
   const h = Number(hours);
   if (!(h >= minHours(service) && h <= MAX_HOURS && Math.round(h / HOUR_STEP) * HOUR_STEP === h)) return { ok: false, reason: 'hours' };
 
-  const disc = channel === 'b2b' ? Math.min(100, Math.max(0, Number(discountPercent) || 0)) : 0;
+  const disc = channel === 'b2b' ? Math.min(100, Math.max(0, termsOf(discountPercent).pct)) : 0;
   const billed = roundHours ? Math.ceil(h) : h; // «ore intere»: 2,5 ore si pagano come 3
   const baseCents = basePrice(service, rate, billed); // lo sconto del partner è già nella tariffa (partnerRate)
   const s = rates.surcharges;
