@@ -369,6 +369,23 @@ export function logActivity(db, leadId, { kind, contactId = null, title = '', bo
   });
 }
 
+/** Corregge una voce del registro (titolo, testo, giorno, referente). Non tocca stato e richiami. @returns {boolean} false se la voce non c'è */
+export function updateActivity(db, leadId, id, { title = '', body = '', day = '', contactId = null, nowMs = Date.now() } = {}) {
+  const cur = db.prepare('SELECT * FROM lead_activities WHERE id = ? AND lead_id = ?').get(Number(id), leadId);
+  if (!cur) return false;
+  const oldDay = nowRome(Date.parse(cur.at)).date;
+  const at = isDate(day) && day !== oldDay && day <= nowRome(nowMs).date ? new Date(localToInstant(day, '12:00')).toISOString() : cur.at;
+  const contact = contactId && getContact(db, leadId, contactId) ? contactId : null;
+  db.prepare('UPDATE lead_activities SET title = ?, body = ?, at = ?, contact_id = ? WHERE id = ?').run(cleanText(title, 200) || null, cleanText(body, 4000) || null, at, contact, cur.id);
+  db.prepare('UPDATE leads SET updated_at = ? WHERE id = ?').run(iso(nowMs), leadId);
+  return true;
+}
+
+/** Toglie una voce dal registro. @returns {boolean} */
+export function deleteActivity(db, leadId, id) {
+  return Number(db.prepare('DELETE FROM lead_activities WHERE id = ? AND lead_id = ?').run(Number(id), leadId).changes) > 0;
+}
+
 export const timeline = (db, leadId, limit = 100) =>
   db.prepare('SELECT a.*, c.name AS contact_name FROM lead_activities a LEFT JOIN lead_contacts c ON c.id = a.contact_id WHERE a.lead_id = ? ORDER BY a.at DESC, a.id DESC LIMIT ?').all(leadId, limit);
 
