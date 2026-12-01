@@ -6,7 +6,7 @@ import { send } from '../http.js';
 import {
   APPT_LABEL, COLD_STATUSES, KIND_LABEL, LeadError, MANUAL_ACTIVITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, accountOf, accountStats, addAppointment, addContact, addRegistered, allowEmail, cancelAppointment, cleanContact, cleanLead, completeAppointment, countriesUsed,
   deleteLead, dueLeads, duplicateIndex, getAppointment, getContact, getLead, importLeads, insertLead, leadAppointments, leadCounts, leadsCsv, listContacts, logActivity, optOut, overlapCount, parseImport, plannedAppointments, recipients,
-  quickAction, removeContact, searchLeads, setMainContact, setNextAction, setStatus, snooze, sourcesUsed, syncAccounts, timeline, toContact, unlinkedAccounts, updateAppointment, updateContact, updateLead,
+  deleteActivity, quickAction, removeContact, searchLeads, setMainContact, setNextAction, setStatus, snooze, sourcesUsed, syncAccounts, timeline, toContact, unlinkedAccounts, updateActivity, updateAppointment, updateContact, updateLead,
 } from '../leads.js';
 import { composeEmail, leadEmails, queueEmail, queuedCount, sendSettings } from '../leadMail.js';
 import { addDays, isDate, localToInstant, nowRome } from '../time.js';
@@ -18,6 +18,8 @@ const FLASH = {
   created: 'Contatto aggiunto.',
   saved: 'Dati salvati.',
   logged: 'Salvato nel registro.',
+  activitySaved: 'Voce del registro modificata.',
+  activityDeleted: 'Voce tolta dal registro.',
   next: 'Prossima azione salvata.',
   quick: (q) => ({ contacted: 'Segnata come contattata.', noanswer: 'Registrato: non ha risposto.', replied: 'Registrato: ha risposto.', snooze: 'Richiamo spostato.', done: 'Richiamo tolto.', lost: 'Segnata come non interessata.' })[q.w] ?? 'Fatto.',
   status: 'Stato cambiato.',
@@ -360,6 +362,20 @@ export function adminLeadsRouter(app) {
     const day = isDate(String(b.when ?? '')) && b.when <= t ? String(b.when) : '';
     logActivity(db, lead.id, { kind: b.kind, contactId: int(b.contactId), body: b.body, at: day && day !== t ? new Date(localToInstant(day, '12:00')).toISOString() : null, nextOn, nextAction: b.againText });
     res.redirect(303, withOk(dest('', lead.id), 'logged'));
+  });
+
+  r.post('/leads/:id/activity/:aid', form, (req, res, next) => {
+    const lead = lead404(req);
+    if (!lead) return next();
+    const b = req.body;
+    const ok = updateActivity(db, lead.id, int(req.params.aid), { title: b.title, body: b.body, day: String(b.day ?? ''), contactId: int(b.contactId) });
+    if (!ok) return next();
+    res.redirect(303, withOk(dest('', lead.id), 'activitySaved'));
+  });
+  r.post('/leads/:id/activity/:aid/delete', form, (req, res, next) => {
+    const lead = lead404(req);
+    if (!lead || !deleteActivity(db, lead.id, int(req.params.aid))) return next();
+    res.redirect(303, withOk(dest('', lead.id), 'activityDeleted'));
   });
 
   // ───── referenti ─────

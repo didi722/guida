@@ -165,6 +165,7 @@ ${rows.length
 }
 
 // ───────────── modulo di un contatto ─────────────
+const romeDay = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
 const sel = (cond) => (cond ? raw('selected') : '');
 
 /** I campi di un contatto: gli stessi per «Aggiungi» e per «Modifica i dati». */
@@ -315,7 +316,16 @@ ${fresh ? html`<div class="notice ${fresh.sent ? 'notice-ok' : 'notice-err'}" ro
       ${e.status === 'queued' ? html`<form class="inline-form" method="post" action="/admin/leads/mail/${e.id}/cancel"><input type="hidden" name="back" value="${l.id}"><button class="btn btn-sm btn-link-danger" type="submit">Annulla</button></form>` : ''}</li>`;
   })}</ul>` : html`<p class="muted">Nessuna email scritta da qui.</p>`}</section>
 <section class="card pad lead-card"><h2>Registro</h2>
-  ${timeline.length ? html`<ul class="timeline lead-timeline">${timeline.map((a) => html`<li class="tl-${a.kind}"><div><strong>${a.title || ACTIVITY_LABEL[a.kind]}</strong> <small class="muted">${ACTIVITY_LABEL[a.kind]}${a.contact_name ? ` · ${a.contact_name}` : ''} · ${when(a.at)}</small></div>${a.body ? html`<p class="pre small">${a.body}</p>` : ''}</li>`)}</ul>` : html`<p class="muted">Ancora nulla.</p>`}</section>
+  ${timeline.length ? html`<ul class="timeline lead-timeline">${timeline.map((a) => html`<li class="tl-${a.kind}"><div><strong>${a.title || ACTIVITY_LABEL[a.kind]}</strong> <small class="muted">${ACTIVITY_LABEL[a.kind]}${a.contact_name ? ` · ${a.contact_name}` : ''} · ${when(a.at)}</small></div>${a.body ? html`<p class="pre small">${a.body}</p>` : ''}
+    <details class="tl-edit"><summary>Modifica</summary>
+      <form class="form" method="post" action="/admin/leads/${l.id}/activity/${a.id}">
+        <label class="field"><span class="label">Titolo</span><input name="title" maxlength="200" value="${a.title ?? ''}"></label>
+        <label class="field"><span class="label">Testo</span><textarea name="body" rows="4" maxlength="4000">${a.body ?? ''}</textarea></label>
+        <div class="form-grid"><label class="field"><span class="label">Giorno</span><input type="date" name="day" max="${today}" value="${romeDay(a.at)}"></label>
+        <label class="field"><span class="label">Referente</span><select name="contactId"><option value="">—</option>${contacts.map((c) => html`<option value="${c.id}" ${sel(a.contact_id === c.id)}>${c.name}</option>`)}</select></label></div>
+        <div class="row-actions"><button class="btn btn-sm" type="submit">Salva</button>
+        <button class="btn btn-sm btn-link-danger" type="submit" formaction="/admin/leads/${l.id}/activity/${a.id}/delete" data-confirm-click="Togliere questa voce dal registro?">Togli dal registro</button></div>
+      </form></details></li>`)}</ul>` : html`<p class="muted">Ancora nulla.</p>`}</section>
 <div class="lead-danger">
   ${l.email_ok ? html`<form method="post" action="/admin/leads/${l.id}/optout" data-confirm="Segnare che questo contatto non vuole più email? Le email in coda si annullano."><button class="btn btn-sm btn-link-danger" type="submit">Non scrivere più a questo contatto</button></form>` : ''}
   <form method="post" action="/admin/leads/${l.id}/delete" data-confirm="Cancellare ${l.company} con i suoi referenti, appuntamenti e registro? Non si può tornare indietro."><button class="btn btn-sm btn-link-danger" type="submit">Cancella il contatto</button></form></div>

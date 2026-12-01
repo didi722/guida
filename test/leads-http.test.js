@@ -1000,3 +1000,26 @@ test('«Da contattare» (scheda e conteggio) non include chi ha una presentazion
     s.close();
   }
 });
+
+test('registro: si può correggere o togliere una voce', async () => {
+  const s = await start();
+  try {
+    const { id } = await addLead(s, { contact_name: 'Anna Rossi', contact_email: 'anna@lagoon.it' });
+    const base = `/admin/leads/${id}`;
+    const act = L.logActivity(s.app.db, id, { kind: 'call', title: 'Telefonata', body: 'Testo sbagliato' });
+    const before = L.getLead(s.app.db, id);
+    const day = addDays(today(), -3);
+    assert.equal(loc(await s.admin(`${base}/activity/${act.id}`, form({ title: 'Telefonata con Cécile', body: 'Testo giusto', day, contactId: '' }))), `${base}?ok=activitySaved`);
+    const row = L.timeline(s.app.db, id)[0];
+    assert.deepEqual([row.title, row.body, row.at.slice(0, 10) <= day && row.at.slice(0, 10) >= addDays(day, -1)], ['Telefonata con Cécile', 'Testo giusto', true]);
+    assert.equal(L.getLead(s.app.db, id).status, before.status, 'stato e richiami non cambiano');
+    const page = await text(await s.admin(base));
+    assert.match(page, /Telefonata con Cécile/);
+    assert.match(page, new RegExp(`action="/admin/leads/${id}/activity/${act.id}"`));
+    assert.equal((await s.admin(`${base}/activity/99999`, form({ title: 'x' }))).status, 404);
+    assert.equal(loc(await s.admin(`${base}/activity/${act.id}/delete`, form({}))), `${base}?ok=activityDeleted`);
+    assert.equal(L.timeline(s.app.db, id).some((r) => r.id === act.id), false);
+  } finally {
+    s.close();
+  }
+});
