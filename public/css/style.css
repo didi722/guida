@@ -1346,7 +1346,10 @@ details.faq p { margin: 0; padding: 0 18px 16px; line-height: 1.6; }
 .lead-person-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; } .lead-person-actions form { margin: 0; } .lead-person-actions .lead-more[open] { flex-basis: 100%; order: 9; }
 .lead-b2b { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); } .lead-b2b h3 { margin: 0 0 6px; font-size: 1rem; }
 .lead-emails li { padding: 10px 0; border-bottom: 1px solid var(--line); } .lead-emails li:last-child { border-bottom: 0; } .lead-emails small { display: block; margin-top: 2px; }
-.lead-timeline li { margin-bottom: 12px; } .lead-timeline p { margin: 2px 0 0; }
+.lead-timeline { border-left: 0; padding-left: 0; display: grid; gap: 10px; }
+.lead-timeline li { margin: 0; padding: 10px 14px; background: var(--surface-2, rgba(127,127,127,.08)); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; }
+.lead-timeline li.tl-email_out, .lead-timeline li.tl-message { border-left-color: #4a90d9; } .lead-timeline li.tl-call, .lead-timeline li.tl-reply { border-left-color: #3fa66b; } .lead-timeline li.tl-note { border-left-color: #c9a227; } .lead-timeline li.tl-meeting, .lead-timeline li.tl-video, .lead-timeline li.tl-appointment { border-left-color: #9b6bd1; } .lead-timeline li.tl-no_answer, .lead-timeline li.tl-optout { border-left-color: #d9534f; }
+.lead-timeline p { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed var(--line); }
 .lead-danger { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 8px; }
 .lead-sub-h { margin: 18px 0 8px; font-size: 1.05rem; }
 .lead-body { min-height: 14rem; line-height: 1.55; }
