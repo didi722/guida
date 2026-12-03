@@ -10,7 +10,7 @@ import { addDays, fmtDate, isDate, isTime, localToInstant, nowRome, toMin } from
 import { cleanText, isEmail } from './util.js';
 
 // ───────────── vocabolario ─────────────
-export const STATUS_LABEL = { new: 'Da contattare', contacted: 'Contattata', talking: 'In dialogo', invited: 'Invitata sul sito', client: 'Cliente', lost: 'Non interessata' };
+export const STATUS_LABEL = { potential: 'Potenziale', new: 'Da contattare', contacted: 'Contattata', talking: 'In dialogo', invited: 'Invitata sul sito', client: 'Cliente', lost: 'Non interessata' };
 export const STATUSES = Object.keys(STATUS_LABEL);
 export const KIND_LABEL = { agency: 'Agenzia di viaggi', operator: 'Tour operator', dmc: 'DMC / agenzia incoming', events: 'Eventi e congressi', other: 'Altro' };
 export const PRIORITY_LABEL = { 1: 'Alta', 2: 'Media', 3: 'Bassa' };
@@ -149,7 +149,7 @@ export const waDigits = (phone) => (/^\+/.test(String(phone ?? '').trim()) ? Str
 
 const SYNONYMS = {
   kind: { agency: ['agenzia', 'agenzia di viaggi', 'agenzia viaggi', 'travel agency', 'agency', 'adv', 'agencia'], operator: ['tour operator', 'operator', 'to', 'tour operators'], dmc: ['dmc', 'incoming', 'agenzia incoming', 'destination management', 'dmc incoming'], events: ['eventi', 'congressi', 'eventi e congressi', 'mice', 'events', 'meeting'] },
-  status: { new: ['nuovo', 'nuova', 'da contattare', 'new', 'lead'], contacted: ['contattata', 'contattato', 'contacted'], talking: ['in dialogo', 'interessata', 'interessato', 'talking', 'in trattativa'], invited: ['invitata', 'invitato', 'invited'], client: ['cliente', 'client', 'attiva'], lost: ['persa', 'perso', 'non interessata', 'non interessato', 'lost', 'no'] },
+  status: { potential: ['potenziale', 'potenziali', 'potential', 'prospect'], new: ['nuovo', 'nuova', 'da contattare', 'new', 'lead'], contacted: ['contattata', 'contattato', 'contacted'], talking: ['in dialogo', 'interessata', 'interessato', 'talking', 'in trattativa'], invited: ['invitata', 'invitato', 'invited'], client: ['cliente', 'client', 'attiva'], lost: ['persa', 'perso', 'non interessata', 'non interessato', 'lost', 'no'] },
   priority: { 1: ['1', 'alta', 'high', 'a'], 2: ['2', 'media', 'medium', 'm', 'normale'], 3: ['3', 'bassa', 'low', 'b'] },
 };
 function pickKey(raw, map, fallback) {

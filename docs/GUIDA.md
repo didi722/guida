@@ -974,6 +974,7 @@ Finché non hai la Partita IVA non puoi incassare, ma puoi già prendere **appun
 ### Gli stati di un contatto
 | Stato | Quando |
 |---|---|
+| **Potenziale** | nominativo da tenere d'occhio, non ancora pronto da contattare: non compare tra i *Da contattare* né nell'invio in massa; quando vuoi scrivergli lo porti a *Da contattare* |
 | **Da contattare** | l'hai appena aggiunto |
 | **Contattata** | hai scritto (o chiamato senza risposta): il sito la porta qui da solo |
 | **In dialogo** | c'è stato uno scambio: telefonata fatta, risposta, incontro o videochiamata |
