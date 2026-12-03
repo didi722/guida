@@ -145,7 +145,11 @@ test('il registro: un contatto vero porta lo stato avanti (mai indietro), aggior
   L.logActivity(db, lead.id, { kind: 'email_out', nowMs: NOW });
   assert.equal(status(), 'lost');
   L.logActivity(db, lead.id, { kind: 'reply', nowMs: NOW });
-  assert.equal(status(), 'talking');
+  assert.equal(status(), 'potential', 'una semplice risposta («la contatteremo») rende «Potenziale», non «In dialogo»');
+  L.logActivity(db, lead.id, { kind: 'reply', nowMs: NOW });
+  assert.equal(status(), 'potential', 'una seconda risposta non cambia nulla');
+  L.logActivity(db, lead.id, { kind: 'call', nowMs: NOW });
+  assert.equal(status(), 'talking', 'una telefonata vera porta in dialogo');
   assert.equal(L.setStatus(db, lead.id, 'talking', { nowMs: NOW }), false, 'nessun cambiamento');
   assert.equal(code(() => L.setStatus(db, lead.id, 'boh', { nowMs: NOW })), 'status');
   assert.ok(L.timeline(db, lead.id).some((a) => a.kind === 'status' && a.title === 'In dialogo → Non interessata'));
@@ -415,4 +419,16 @@ test('appuntamenti e richiamo: il richiamo segue il primo appuntamento; spostand
   const lead2 = mk(db, { company: 'Altra Agenzia', email: 'info@altra.it' });
   L.addAppointment(db, lead2.id, { kind: 'visit', date: '2027-01-02', start: '15:00', end: '16:00' }, NOW);
   assert.equal(L.getLead(db, lead2.id).next_action_on, null);
+});
+
+test('«Potenziale»: un appuntamento fissato porta in dialogo; una risposta non fa tornare indietro chi è già in dialogo', (t) => {
+  const { db, cleanup } = makeApp();
+  t.after(cleanup);
+  const a = mk(db, { company: 'Risposta Viaggi', status: 'contacted' });
+  L.logActivity(db, a.id, { kind: 'reply', nowMs: NOW });
+  assert.equal(L.getLead(db, a.id).status, 'potential');
+  L.addAppointment(db, a.id, { kind: 'video', date: '2027-01-20', start: '10:00', end: '10:30', notes: '' }, NOW);
+  assert.equal(L.getLead(db, a.id).status, 'talking');
+  L.logActivity(db, a.id, { kind: 'reply', nowMs: NOW });
+  assert.equal(L.getLead(db, a.id).status, 'talking');
 });

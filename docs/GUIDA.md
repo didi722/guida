@@ -974,15 +974,15 @@ Finché non hai la Partita IVA non puoi incassare, ma puoi già prendere **appun
 ### Gli stati di un contatto
 | Stato | Quando |
 |---|---|
-| **Potenziale** | nominativo da tenere d'occhio, non ancora pronto da contattare: non compare tra i *Da contattare* né nell'invio in massa; quando vuoi scrivergli lo porti a *Da contattare* |
 | **Da contattare** | l'hai appena aggiunto |
 | **Contattata** | hai scritto (o chiamato senza risposta): il sito la porta qui da solo |
-| **In dialogo** | c'è stato uno scambio: telefonata fatta, risposta, incontro o videochiamata |
+| **Potenziale** | ha risposto, ma solo con un «grazie, la contatteremo»: vale la pena tenerlo d'occhio, ma non c'è ancora una conversazione. Non riceve i solleciti |
+| **In dialogo** | ci siete parlati davvero: telefonata fatta, incontro, videochiamata o appuntamento fissato. Se state scrivendo per fissarlo, mettilo a mano dalla scheda |
 | **Invitata sul sito** | le hai mandato l'invito all'area agenzie |
 | **Cliente** | ha un profilo B2B **approvato** (lo vede il sito: non devi farlo tu) |
 | **Non interessata** | l'hai segnato tu: non ha più richiami e le email di presentazione in coda si annullano |
 
-Lo stato **avanza da solo e non torna mai indietro** (tranne chi era *Non interessata* e poi ti risponde: torna *In dialogo*). Lo puoi cambiare a mano dalla scheda, o per più contatti insieme dall'elenco.
+Lo stato **avanza da solo e non torna mai indietro** (tranne chi era *Non interessata* e poi ti risponde: torna *Potenziale*). Lo puoi cambiare a mano dalla scheda, o per più contatti insieme dall'elenco.
 
 ### Aggiungere contatti
 **Commerciale › Contatti › Aggiungi**. Servono solo il **nome dell'agenzia**; il resto lo riempi quando lo sai: tipo (agenzia, tour operator, DMC, eventi…), paese e città, sito, email e telefono dell'agenzia, il **referente** (nome, ruolo, email, telefono), la **fonte** (dove l'hai trovata: *Fiera BIT*, *Google*, *passaparola*…), la **priorità** e la **lingua delle email**. La lingua si sceglie da sola dal paese e dal sito (un'agenzia `.it` riceve l'italiano, una `.jp` il giapponese; negli altri casi l'inglese): puoi cambiarla. Se c'è già un'agenzia con lo **stesso nome** (senza *S.r.l.* e maiuscole), lo **stesso sito** o lo **stesso indirizzo**, il sito te lo dice e non la raddoppia, a meno che tu scelga **crea comunque un contatto nuovo**.

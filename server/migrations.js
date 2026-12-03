@@ -868,6 +868,16 @@ const V44_HOURLY_PRICES = `
 ALTER TABLE accounts ADD COLUMN hourly_prices_json TEXT;
 `;
 
+const V45_POTENTIAL = `
+-- «Potenziale»: chi ha solo risposto (per esempio «grazie, la contatteremo») non è «In dialogo». Si sposta chi era in dialogo solo per una risposta:
+-- niente telefonate, incontri, videochiamate, appuntamenti, profilo sul sito, né uno stato messo a mano.
+UPDATE leads SET status = 'potential'
+ WHERE status = 'talking' AND account_id IS NULL
+   AND EXISTS (SELECT 1 FROM lead_activities a WHERE a.lead_id = leads.id AND a.kind = 'reply')
+   AND NOT EXISTS (SELECT 1 FROM lead_activities a WHERE a.lead_id = leads.id AND (a.kind IN ('call', 'meeting', 'video', 'appointment', 'profile', 'invite') OR (a.kind = 'status' AND a.title LIKE '% → In dialogo')))
+   AND NOT EXISTS (SELECT 1 FROM lead_appointments p WHERE p.lead_id = leads.id);
+`;
+
 const V39_INVOICE_BATCHES = `
 -- «Paga tutto lo scaduto»: un solo pagamento con carta per più fatture dell'agenzia. Ogni riga ricorda quanto si chiedeva per fattura,
 -- così, se nel frattempo una è stata saldata in un altro modo, la sua quota si rimborsa.
@@ -973,6 +983,8 @@ export const MIGRATIONS = [
   V43_INVITE_LINK,
   // v44 — tariffe a ore dedicate a un partner
   V44_HOURLY_PRICES,
+  // v45 — chi ha solo risposto è «Potenziale», non «In dialogo»
+  V45_POTENTIAL,
 ];
 
 export function migrate(db) {
