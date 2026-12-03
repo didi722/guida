@@ -23,7 +23,7 @@ export function dueLabel(on, today) {
   return `tra ${n} giorni`;
 }
 
-const CHIP = { new: '', contacted: 'chip-warn', talking: 'chip-accent', invited: 'chip-warn', client: 'chip-ok', lost: 'chip-done' };
+const CHIP = { potential: 'chip-done', new: '', contacted: 'chip-warn', talking: 'chip-accent', invited: 'chip-warn', client: 'chip-ok', lost: 'chip-done' };
 /** Lo stato in una pastiglia. Un contatto «da contattare» con una email di presentazione già in coda (`queued`) non lo è più: è «Email in coda». */
 export const statusChip = (s, queued = 0) => (s === 'new' && queued > 0 ? html`<span class="chip chip-warn" title="Una email di presentazione è in coda: partirà da sola">Email in coda</span>` : html`<span class="chip ${CHIP[s] ?? ''}">${STATUS_LABEL[s] ?? s}</span>`);
 export const priorityChip = (p) => (p === 1 ? html`<span class="chip chip-err" title="Priorità alta">Alta</span>` : p === 3 ? html`<span class="chip chip-done" title="Priorità bassa">Bassa</span>` : '');

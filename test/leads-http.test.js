@@ -1023,3 +1023,24 @@ test('registro: si può correggere o togliere una voce', async () => {
     s.close();
   }
 });
+
+test('stato «Potenziale»: si sceglie, ha la sua scheda e non è tra i «Da contattare»', async () => {
+  const s = await start();
+  try {
+    const a = await addLead(s, { company: 'Futura Viaggi', email: 'info@futura.it' });
+    const b = await addLead(s, { company: 'Oggi Viaggi', email: 'info@oggi.it' });
+    assert.equal(loc(await s.admin(`/admin/leads/${a.id}/status`, form({ status: 'potential' }))), `/admin/leads/${a.id}?ok=status`);
+    assert.equal(L.getLead(s.app.db, a.id).status, 'potential');
+    const page = await text(await s.admin('/admin/leads'));
+    assert.match(page, /Potenziale\s*<span[^>]*>1</);
+    const names = (p) => [...p.matchAll(/<a href="\/admin\/leads\/\d+">([^<]+)<\/a>/g)].map((m) => m[1]);
+    assert.ok(names(await text(await s.admin('/admin/leads?status=potential'))).includes('Futura Viaggi'));
+    assert.ok(!names(await text(await s.admin('/admin/leads?status=new'))).includes('Futura Viaggi'));
+    assert.deepEqual(L.toContact(s.app.db, 10).map((l) => l.company), ['Oggi Viaggi']);
+    assert.equal(L.leadCounts(s.app.db).by.potential, 1);
+    assert.equal(L.cleanLead({ company: 'X', status: 'potenziali' }).value.status, 'potential');
+    void b;
+  } finally {
+    s.close();
+  }
+});
