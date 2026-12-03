@@ -890,10 +890,10 @@ test('tasti rapidi: contattata, non risponde, ha risposto, rimanda, richiamo fat
     await q(b.id, 'noanswer:5', { return: '' });
     assert.equal(row(b.id).next_action_on, addDays(today(), 5));
 
-    // «Ha risposto»: in dialogo; «Rimanda»: da oggi; «Richiamo fatto»: lo toglie
+    // «Ha risposto»: potenziale (ha solo risposto); «Rimanda»: da oggi; «Richiamo fatto»: lo toglie
     const c = mk('Liberty Venice', { status: 'contacted' });
     await q(c.id, 'replied', { return: '' });
-    assert.equal(row(c.id).status, 'talking');
+    assert.equal(row(c.id).status, 'potential');
     await q(c.id, 'snooze:7', { return: '' });
     assert.equal(row(c.id).next_action_on, addDays(today(), 7));
     await q(c.id, 'done', { return: '' });

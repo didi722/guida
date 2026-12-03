@@ -10,7 +10,7 @@ import { addDays, fmtDate, isDate, isTime, localToInstant, nowRome, toMin } from
 import { cleanText, isEmail } from './util.js';
 
 // ───────────── vocabolario ─────────────
-export const STATUS_LABEL = { potential: 'Potenziale', new: 'Da contattare', contacted: 'Contattata', talking: 'In dialogo', invited: 'Invitata sul sito', client: 'Cliente', lost: 'Non interessata' };
+export const STATUS_LABEL = { new: 'Da contattare', contacted: 'Contattata', potential: 'Potenziale', talking: 'In dialogo', invited: 'Invitata sul sito', client: 'Cliente', lost: 'Non interessata' };
 export const STATUSES = Object.keys(STATUS_LABEL);
 export const KIND_LABEL = { agency: 'Agenzia di viaggi', operator: 'Tour operator', dmc: 'DMC / agenzia incoming', events: 'Eventi e congressi', other: 'Altro' };
 export const PRIORITY_LABEL = { 1: 'Alta', 2: 'Media', 3: 'Bassa' };
@@ -25,7 +25,8 @@ export const ACTIVITY_LABEL = {
 export const MANUAL_ACTIVITIES = ['call', 'no_answer', 'message', 'reply', 'meeting', 'video', 'note'];
 const CONTACT_KINDS = new Set(['call', 'no_answer', 'email_out', 'message', 'reply', 'meeting', 'video']); // «ci siamo sentiti»: aggiornano l'ultimo contatto
 const OUTBOUND = new Set(['no_answer', 'email_out', 'message']); // ho scritto o chiamato io: da «Da contattare» a «Contattata»
-const CONVERSATION = new Set(['call', 'reply', 'meeting', 'video']); // c'è stato uno scambio: «In dialogo»
+const CONVERSATION = new Set(['call', 'reply', 'meeting', 'video']); // c'è stato uno scambio: il vecchio richiamo non serve più
+const DIALOGUE = new Set(['call', 'meeting', 'video']); // ci siamo parlati davvero: «In dialogo». Una semplice risposta («la contatteremo») rende solo «Potenziale»
 /** Gli stati in cui un'agenzia è ancora «fredda»: i solleciti automatici partono solo qui. */
 export const COLD_STATUSES = ['new', 'contacted'];
 
@@ -348,7 +349,8 @@ export function logActivity(db, leadId, { kind, contactId = null, title = '', bo
       }
       let status = lead.status;
       if (OUTBOUND.has(kind) && status === 'new') status = 'contacted';
-      if (CONVERSATION.has(kind) && ['new', 'contacted', 'lost'].includes(status)) status = 'talking';
+      if (kind === 'reply' && ['new', 'contacted', 'lost'].includes(status)) status = 'potential';
+      else if (DIALOGUE.has(kind) && ['new', 'contacted', 'potential', 'lost'].includes(status)) status = 'talking';
       if (status !== lead.status) {
         sets.push('status = ?');
         args.push(status);
@@ -701,6 +703,7 @@ export function addAppointment(db, leadId, input, nowMs = Date.now()) {
     const appt = getAppointment(db, Number(row.lastInsertRowid));
     logActivity(db, leadId, { kind: 'appointment', contactId: v.contactId, title: `Fissato: ${apptTitle(appt)}`, body: [appt.place, appt.notes].filter(Boolean).join('\n'), nowMs });
     followAppointments(db, leadId, nowMs, { force: true }); // ha un appuntamento: il vecchio richiamo non serve più
+    if (['new', 'contacted', 'potential', 'lost'].includes(getLead(db, leadId).status)) setStatus(db, leadId, 'talking', { nowMs, why: 'Appuntamento fissato.' });
     return appt;
   });
 }
