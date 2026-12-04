@@ -547,6 +547,8 @@ export function duplicateIndex(db) {
 // ───────────── elenchi e numeri ─────────────
 const MAIN = 'LEFT JOIN lead_contacts mc ON mc.id = (SELECT id FROM lead_contacts WHERE lead_id = l.id ORDER BY is_main DESC, id LIMIT 1) LEFT JOIN accounts a ON a.id = l.account_id';
 const COLS = 'l.*, mc.name AS contact_name, mc.role AS contact_role, mc.email AS contact_email, mc.phone AS contact_phone, a.status AS account_status, (SELECT COUNT(*) FROM lead_emails q WHERE q.lead_id = l.id AND q.status = \'queued\') AS queued';
+/** Chi ha già una presentazione o un sollecito in coda non va richiamato né sollecitato: l'email parte da sola. */
+const COLD_QUEUED_SQL = "AND NOT EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND q.status = 'queued' AND q.template IN ('presentation', 'followup'))";
 const SORTS = {
   next: '(l.next_action_on IS NULL), l.next_action_on, l.priority, l.company COLLATE NOCASE',
   company: 'l.company COLLATE NOCASE',
@@ -601,13 +603,13 @@ export function searchLeads(db, f = {}, { today = nowRome().date, limit = 100, o
     args.push(f.source);
   }
   if (f.due === 'overdue') {
-    where.push("l.next_action_on < ? AND l.status != 'lost'");
+    where.push(`l.next_action_on < ? AND l.status != 'lost' ${COLD_QUEUED_SQL}`);
     args.push(today);
   } else if (f.due === 'today') {
-    where.push("l.next_action_on <= ? AND l.status != 'lost'");
+    where.push(`l.next_action_on <= ? AND l.status != 'lost' ${COLD_QUEUED_SQL}`);
     args.push(today);
   } else if (f.due === 'week') {
-    where.push("l.next_action_on <= ? AND l.status != 'lost'");
+    where.push(`l.next_action_on <= ? AND l.status != 'lost' ${COLD_QUEUED_SQL}`);
     args.push(addDays(today, 7));
   } else if (f.due === 'none') where.push("l.next_action_on IS NULL AND l.status NOT IN ('lost', 'client')");
   if (f.email === 'none') where.push("l.email IS NULL AND NOT EXISTS (SELECT 1 FROM lead_contacts c WHERE c.lead_id = l.id AND c.email IS NOT NULL)");
@@ -640,7 +642,7 @@ export function leadCounts(db, today = nowRome().date, followUpDays = 7) {
   const total = Object.values(by).reduce((a, b) => a + b, 0);
   // «Da contattare» non conta chi ha già una email di presentazione in coda (vedi searchLeads)
   by.new -= Number(db.prepare("SELECT COUNT(*) AS n FROM leads l WHERE l.status = 'new' AND EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND q.status = 'queued')").get().n);
-  const due = db.prepare("SELECT COALESCE(SUM(next_action_on < ?), 0) AS overdue, COALESCE(SUM(next_action_on = ?), 0) AS today FROM leads WHERE next_action_on IS NOT NULL AND status != 'lost'").get(today, today);
+  const due = db.prepare(`SELECT COALESCE(SUM(l.next_action_on < ?), 0) AS overdue, COALESCE(SUM(l.next_action_on = ?), 0) AS today FROM leads l WHERE l.next_action_on IS NOT NULL AND l.status != 'lost' ${COLD_QUEUED_SQL}`).get(today, today);
   const fu = followUpSql(today, followUpDays);
   const followup = Number(db.prepare(`SELECT COUNT(*) AS n FROM leads l ${MAIN} WHERE ${fu.sql}`).get(...fu.args).n);
   return { total, by, followup, overdue: Number(due.overdue), today: Number(due.today), due: Number(due.overdue) + Number(due.today) };
@@ -648,7 +650,7 @@ export function leadCounts(db, today = nowRome().date, followUpDays = 7) {
 
 /** I richiami da fare entro `days` giorni (compresi quelli scaduti), dal più urgente. */
 export function dueLeads(db, today = nowRome().date, days = 7) {
-  return db.prepare(`SELECT ${COLS} FROM leads l ${MAIN} WHERE l.next_action_on IS NOT NULL AND l.next_action_on <= ? AND l.status != 'lost' ORDER BY l.next_action_on, l.priority, l.company COLLATE NOCASE`).all(addDays(today, days));
+  return db.prepare(`SELECT ${COLS} FROM leads l ${MAIN} WHERE l.next_action_on IS NOT NULL AND l.next_action_on <= ? AND l.status != 'lost' ${COLD_QUEUED_SQL} ORDER BY l.next_action_on, l.priority, l.company COLLATE NOCASE`).all(addDays(today, days));
 }
 
 /** Da dove vengono i contatti (per il filtro «fonte»). */
