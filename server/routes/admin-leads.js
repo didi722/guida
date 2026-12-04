@@ -6,7 +6,7 @@ import { send } from '../http.js';
 import {
   APPT_LABEL, COLD_STATUSES, KIND_LABEL, LeadError, MANUAL_ACTIVITIES, PRIORITY_LABEL, STATUSES, STATUS_LABEL, accountOf, accountStats, addAppointment, addContact, addRegistered, allowEmail, cancelAppointment, cleanContact, cleanLead, completeAppointment, countriesUsed,
   deleteLead, dueLeads, duplicateIndex, getAppointment, getContact, getLead, importLeads, insertLead, leadAppointments, leadCounts, leadsCsv, listContacts, logActivity, optOut, overlapCount, parseImport, plannedAppointments, recipients,
-  deleteActivity, quickAction, removeContact, searchLeads, setMainContact, setNextAction, setStatus, snooze, sourcesUsed, syncAccounts, timeline, toContact, unlinkedAccounts, updateActivity, updateAppointment, updateContact, updateLead,
+  deleteActivity, quickAction, removeContact, searchLeads, setMainContact, setNextAction, setStatus, snooze, sourcesUsed, syncAccounts, timeline, toContact, toFollowUp, unlinkedAccounts, updateActivity, updateAppointment, updateContact, updateLead,
 } from '../leads.js';
 import { composeEmail, leadEmails, queueEmail, queuedCount, sendSettings } from '../leadMail.js';
 import { addDays, isDate, localToInstant, nowRome } from '../time.js';
@@ -114,7 +114,7 @@ export function adminLeadsRouter(app) {
     syncAccounts(db);
     const t = nowRome().date;
     send(res, todayPage(ctxOf(req), {
-      today: t, counts: leadCounts(db, t), due: dueLeads(db, t, 7), appointments: plannedAppointments(db, { from: t, to: addDays(t, 14) }), toClose: plannedAppointments(db, { before: t }),
+      today: t, counts: leadCounts(db, t, sendSettings(db).followUpDays), followUps: toFollowUp(db, t, sendSettings(db).followUpDays, 8), due: dueLeads(db, t, 7), appointments: plannedAppointments(db, { from: t, to: addDays(t, 14) }), toClose: plannedAppointments(db, { before: t }),
       queue: { count: queuedCount(db), paused: sendSettings(db).paused }, toContact: toContact(db, 8), registered: unlinkedAccounts(db), flash: flash(req),
     }));
   });
@@ -123,14 +123,14 @@ export function adminLeadsRouter(app) {
     const t = nowRome().date;
     const q = req.query;
     const filters = {
-      status: STATUSES.includes(q.status) ? q.status : '', q: cleanText(q.q, 80), kind: KIND_LABEL[q.kind] ? q.kind : '', country: /^[A-Za-z]{2}$/.test(q.country ?? '') ? String(q.country).toUpperCase() : '',
+      status: STATUSES.includes(q.status) || q.status === 'followup' ? q.status : '', q: cleanText(q.q, 80), kind: KIND_LABEL[q.kind] ? q.kind : '', country: /^[A-Za-z]{2}$/.test(q.country ?? '') ? String(q.country).toUpperCase() : '',
       priority: PRIORITY_LABEL[q.priority] ? q.priority : '', due: ['overdue', 'today', 'week', 'none'].includes(q.due) ? q.due : '', source: cleanText(q.source, 120), email: ['has', 'none', 'blocked', 'queued'].includes(q.email) ? q.email : '',
       sort: ['company', 'priority', 'recent', 'created', 'last'].includes(q.sort) ? q.sort : '',
     };
     const pageSize = 100;
     const page = Math.max(1, int(q.page) ?? 1);
-    const { rows, total } = searchLeads(db, filters, { today: t, limit: pageSize, offset: (page - 1) * pageSize });
-    send(res, leadsPage(ctxOf(req), { rows, total, filters, counts: leadCounts(db, t), countries: countriesUsed(db), sources: sourcesUsed(db), page, pageSize, today: t, flash: flash(req), error: errorOf(req) }));
+    const { rows, total } = searchLeads(db, filters, { today: t, limit: pageSize, offset: (page - 1) * pageSize, followUpDays: sendSettings(db).followUpDays });
+    send(res, leadsPage(ctxOf(req), { rows, total, filters, counts: leadCounts(db, t, sendSettings(db).followUpDays), countries: countriesUsed(db), sources: sourcesUsed(db), page, pageSize, today: t, flash: flash(req), error: errorOf(req) }));
   });
 
   // ───── un contatto nuovo ─────

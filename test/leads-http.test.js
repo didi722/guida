@@ -1044,3 +1044,40 @@ test('stato «Potenziale»: si sceglie, ha la sua scheda e non è tra i «Da con
     s.close();
   }
 });
+
+test('«Da sollecitare»: contattate da giorni, senza risposta, con indirizzo e senza email in coda; si vedono in Oggi e nel filtro; cambiare stato toglie il sollecito dalla coda', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    const db = app.db;
+    const old = addDays(today(), -9);
+    const mk = (company, over = {}) => {
+      const l = L.insertLead(db, L.cleanLead({ company, email: `info@${company.toLowerCase().replace(/\W/g, '')}.it`, status: 'contacted', ...over }).value, { nowMs: Date.now() });
+      db.prepare('UPDATE leads SET last_contact_on = ? WHERE id = ?').run(over.last ?? old, l.id);
+      return l;
+    };
+    const due = mk('Vecchia'); // da sollecitare
+    mk('Recente', { last: addDays(today(), -2) });
+    mk('Senzamail', { email: '' });
+    const queued = mk('Incoda');
+    const c = M.composeEmail(app, { lead: queued, contact: null, template: 'followup' });
+    const em = M.queueEmail(db, { leadId: queued.id, to: c.to, template: 'followup', lang: c.lang, subject: c.subject, body: c.body, sendAfter: Date.now() + 3_600_000 });
+    const names = (page) => [...page.matchAll(/<td><div class="lead-first">[^]*?<a href="\/admin\/leads\/\d+">([^<]+)<\/a>/g)].map((m) => m[1]);
+    assert.deepEqual(names(await text(await admin('/admin/leads?status=followup'))), ['Vecchia']);
+    assert.equal(L.leadCounts(db, today(), 7).followup, 1);
+    const oggi = await text(await admin('/admin/leads/today'));
+    assert.match(oggi, /<h2 class="h-sub spaced">Da sollecitare<\/h2>/);
+    assert.match(oggi, new RegExp(`/admin/leads/${due.id}/mail\\?t=followup`));
+    assert.match(await text(await admin('/admin/leads')), /Da sollecitare <span class="tab-n">1</);
+    // un sollecito già mandato non si ripete
+    db.prepare("INSERT INTO lead_emails(lead_id, to_email, template, lang, subject, body, send_after, status, sent_at, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)").run(due.id, 'info@vecchia.it', 'followup', 'it', 's', 'b', '2026-01-01T00:00:00Z', 'sent', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+    assert.equal(L.leadCounts(db, today(), 7).followup, 0);
+    // se passa a «Potenziale» o «In dialogo» il sollecito in coda sparisce
+    assert.equal(M.queuedEmails(db).some((e) => e.id === em.id), true);
+    L.setStatus(db, queued.id, 'potential');
+    assert.equal(M.queuedEmails(db).some((e) => e.id === em.id), false);
+    assert.equal(db.prepare('SELECT status FROM lead_emails WHERE id = ?').get(em.id).status, 'cancelled');
+  } finally {
+    s.close();
+  }
+});
