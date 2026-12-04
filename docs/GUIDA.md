@@ -158,6 +158,8 @@ Il pannello contiene i dati dei clienti e le fatture: oltre alla password puoi c
 
 **Calendario sul telefono.** In fondo all'Agenda trovi un indirizzo privato da aggiungere come *calendario in abbonamento* a Google Calendar, Apple Calendar o Outlook: vedrai le prenotazioni confermate accanto ai tuoi impegni. Non condividerlo con nessuno. Nel calendario ci sono le prenotazioni confermate, le opzioni, le giornate dei programmi di più giorni, i tour presi fuori dal sito e gli appuntamenti commerciali. Se l'indirizzo parte da «localhost» il sito te lo segnala: manca `BASE_URL`.
 
+**Gli impegni dei calendari collegati si vedono in Agenda** (elenco e calendario del mese, in verde-acqua, con il nome del calendario e «ore non prenotabili»): sono solo da vedere, si modificano nel calendario d'origine. Non contano tra i servizi del giorno.
+
 **Anche Outlook verso il sito.** Il collegamento nell'altra direzione c'è già: in *Disponibilità › Calendari collegati* incolla l'indirizzo iCal del tuo calendario (per Outlook.com: *Impostazioni › Calendario › Calendari condivisi › Pubblica un calendario*, permessi «Può vedere tutti i dettagli», formato ICS). Gli eventi segnati «Occupato» (anche gli inviti alle videochiamate che hai accettato) bloccano da soli quegli orari sul sito; quelli «Libero» o cancellati no.
 
 ## 5. Tour e servizi

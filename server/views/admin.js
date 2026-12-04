@@ -135,7 +135,15 @@ function salesRow(a) {
     <span class="agenda-state"><span class="chip ${a.status === 'done' ? 'chip-done' : 'chip-accent'}">${a.status === 'done' ? 'Fatto' : 'Commerciale'}</span>${a.status === 'planned' ? html`<small>${a.blocks ? 'ore non prenotabili' : 'non toglie ore'}</small>` : ''}</span>
   </a>`;
 }
-const agendaRow = (ctx, b) => (b.kind === 'program' ? programRow(b) : b.kind === 'block' ? blockRow(b) : b.kind === 'sales' ? salesRow(b) : bookingRow(ctx, b));
+/** Un impegno letto da un calendario collegato (Google, Outlook…): solo da vedere, si modifica nel calendario d'origine. */
+function extRow(b) {
+  return html`<div class="agenda-item agenda-ext">
+    <span class="agenda-time">${allDay(b) ? html`<strong>Tutto</strong><small>il giorno</small>` : html`<strong>${b.start_time}</strong><small>${b.end_time}</small>`}</span>
+    <span class="agenda-main"><strong>${b.title || 'Impegno'}</strong><small>Dal calendario «${b.source}»</small></span>
+    <span class="agenda-state"><span class="chip">${b.source}</span><small>ore non prenotabili</small></span>
+  </div>`;
+}
+const agendaRow = (ctx, b) => (b.kind === 'ext' ? extRow(b) : b.kind === 'program' ? programRow(b) : b.kind === 'block' ? blockRow(b) : b.kind === 'sales' ? salesRow(b) : bookingRow(ctx, b));
 
 function calendarWarning(problems) {
   return problems?.length
@@ -150,7 +158,7 @@ const EV_CLASS = { confirmed: 'ev-ok', held: 'ev-wait', option: 'ev-opt' };
 function agendaCalendar(ctx, cal, today) {
   const { month, prev, next, cells, selected, selectedItems } = cal;
   const href = (m, d = '') => `/admin?v=cal&m=${m}${d ? `&d=${d}` : ''}`;
-  const title = (b) => (b.kind === 'program' ? b.title : b.kind === 'block' ? b.title || b.note || 'Impegno' : b.kind === 'sales' ? `${APPT_LABEL[b.apptKind]} ${b.company}` : ctx.app.content.tour(b.tour_slug)?.i18n.it.title ?? b.tour_slug);
+  const title = (b) => (b.kind === 'ext' ? b.title || 'Impegno' : b.kind === 'program' ? b.title : b.kind === 'block' ? b.title || b.note || 'Impegno' : b.kind === 'sales' ? `${APPT_LABEL[b.apptKind]} ${b.company}` : ctx.app.content.tour(b.tour_slug)?.i18n.it.title ?? b.tour_slug);
   return html`
 <div class="acal-head"><a class="btn btn-sm btn-outline" href="${href(prev)}" aria-label="Mese precedente">←</a><strong class="acal-title">${fmtMonth(month, 'it')}</strong><a class="btn btn-sm btn-outline" href="${href(next)}" aria-label="Mese successivo">→</a>
   ${month !== today.slice(0, 7) || selected !== today ? html`<a class="btn btn-sm btn-outline" href="${href(today.slice(0, 7), today)}">Oggi</a>` : html`<span class="btn btn-sm btn-outline is-ghost" aria-hidden="true">Oggi</span>`}</div>
@@ -158,12 +166,12 @@ function agendaCalendar(ctx, cal, today) {
   ${['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((d) => html`<span class="acal-dow">${d}</span>`)}
   ${cells.map((c) => html`<a class="acal-cell ${c.inMonth ? '' : 'is-other'} ${c.date === today ? 'is-today' : ''} ${c.date === selected ? 'is-selected' : ''} ${c.closed ? 'is-closed' : ''} ${c.items.length ? 'has-items' : ''}" href="${href(month, c.date)}#giorno" aria-label="${fmtDate(c.date, 'it', 'weekday')}${c.closed ? ', chiuso' : ''}: ${c.items.length ? `${c.items.length} ${c.items.length === 1 ? 'servizio' : 'servizi'}` : 'libero'}">
     <span class="acal-n">${Number(c.date.slice(8))}</span>
-    <span class="acal-evs">${c.items.slice(0, 3).map((b) => html`<span class="acal-ev ${b.kind === 'program' ? 'ev-prog' : b.kind === 'block' ? 'ev-priv' : b.kind === 'sales' ? 'ev-sales' : EV_CLASS[b.status] ?? 'ev-ok'}" title="${allDay(b) ? '' : b.start_time + ' '}${title(b)}">${allDay(b) ? '' : b.start_time + ' '}${SHORT(title(b))}</span>`)}${c.items.length > 3 ? html`<span class="acal-more">+${c.items.length - 3}</span>` : ''}</span>
+    <span class="acal-evs">${c.items.slice(0, 3).map((b) => html`<span class="acal-ev ${b.kind === 'ext' ? 'ev-ext' : b.kind === 'program' ? 'ev-prog' : b.kind === 'block' ? 'ev-priv' : b.kind === 'sales' ? 'ev-sales' : EV_CLASS[b.status] ?? 'ev-ok'}" title="${allDay(b) ? '' : b.start_time + ' '}${title(b)}">${allDay(b) ? '' : b.start_time + ' '}${SHORT(title(b))}</span>`)}${c.items.length > 3 ? html`<span class="acal-more">+${c.items.length - 3}</span>` : ''}</span>
     ${c.items.length ? html`<span class="acal-count" aria-hidden="true">${c.items.length}</span>` : ''}
     ${c.closed ? html`<span class="acal-closed">chiuso</span>` : ''}
   </a>`)}
 </div>
-<p class="small muted acal-legend"><span class="legend ev-ok"></span> confermata · <span class="legend ev-opt"></span> opzione (data trattenuta) · <span class="legend ev-wait"></span> in attesa di pagamento · <span class="legend ev-prog"></span> programma di più giorni · <span class="legend ev-priv"></span> impegno fuori dal sito · <span class="legend ev-sales"></span> appuntamento commerciale · tocca un giorno per vederlo qui sotto.</p>
+<p class="small muted acal-legend"><span class="legend ev-ok"></span> confermata · <span class="legend ev-opt"></span> opzione (data trattenuta) · <span class="legend ev-wait"></span> in attesa di pagamento · <span class="legend ev-prog"></span> programma di più giorni · <span class="legend ev-priv"></span> impegno fuori dal sito · <span class="legend ev-sales"></span> appuntamento commerciale · <span class="legend ev-ext"></span> dal tuo calendario collegato · tocca un giorno per vederlo qui sotto.</p>
 <section class="agenda-day" id="giorno"><h3>${fmtDate(selected, 'it')}${selected === today ? html` <span class="chip chip-accent">Oggi</span>` : ''}${cells.find((c) => c.date === selected)?.closed ? html` <span class="chip chip-warn">chiuso</span>` : ''}</h3>
   ${selectedItems.length ? html`<div class="card">${selectedItems.map((b) => agendaRow(ctx, b))}</div>` : html`<p class="muted">Nessun servizio in questo giorno.</p>`}</section>`;
 }
