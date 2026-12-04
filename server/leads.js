@@ -367,6 +367,8 @@ export function logActivity(db, leadId, { kind, contactId = null, title = '', bo
       args.push(cleanText(nextOn, 10), cleanText(nextAction, 160) || null);
     }
     db.prepare(`UPDATE leads SET ${sets.join(', ')} WHERE id = ?`).run(...args, leadId);
+    const now = getLead(db, leadId).status;
+    if (now !== lead.status && !COLD_STATUSES.includes(now) && now !== 'lost' && now !== 'client') cancelQueued(db, leadId, `Passata a «${STATUS_LABEL[now]}»`, { cold: true }); // ha risposto o ci siamo parlati: niente più email a freddo
     return db.prepare('SELECT * FROM lead_activities WHERE id = ?').get(Number(row.lastInsertRowid));
   });
 }
@@ -401,6 +403,8 @@ export function setStatus(db, leadId, status, { nowMs = Date.now(), why = '' } =
     if (status === 'lost' || status === 'client') {
       db.prepare('UPDATE leads SET next_action_on = NULL, next_action = NULL WHERE id = ?').run(leadId);
       cancelQueued(db, leadId, status === 'lost' ? 'Segnata come non interessata' : 'È già cliente', { cold: true });
+    } else if (!COLD_STATUSES.includes(status)) {
+      cancelQueued(db, leadId, `Passata a «${STATUS_LABEL[status]}»`, { cold: true }); // potenziale, in dialogo, invitata: presentazioni e solleciti in coda non servono più
     }
     logActivity(db, leadId, { kind: 'status', title: `${STATUS_LABEL[lead.status]} → ${STATUS_LABEL[status]}`, body: why, nowMs });
     return true;
@@ -558,10 +562,24 @@ const likeEscape = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
  * Il filtro dell'elenco. `status` può essere uno stato oppure `open` (quelle in lavorazione: né perse né clienti).
  * @returns {{ rows: object[], total: number }}
  */
-export function searchLeads(db, f = {}, { today = nowRome().date, limit = 100, offset = 0 } = {}) {
+/**
+ * «Da sollecitare»: contattata da almeno `days` giorni, ancora «fredda» (non ha risposto), con un indirizzo a cui scrivere,
+ * senza sollecito già mandato (ne parte uno solo) e senza email in coda. Si usa con la join MAIN.
+ */
+const followUpSql = (today, days) => ({
+  sql: `l.status = 'contacted' AND l.email_ok = 1 AND COALESCE(NULLIF(mc.email, ''), NULLIF(l.email, '')) IS NOT NULL AND l.last_contact_on IS NOT NULL AND l.last_contact_on <= ?
+    AND NOT EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND (q.status = 'queued' OR (q.template = 'followup' AND q.status = 'sent')))`,
+  args: [addDays(today, -days)],
+});
+
+export function searchLeads(db, f = {}, { today = nowRome().date, limit = 100, offset = 0, followUpDays = 7 } = {}) {
   const where = [];
   const args = [];
-  if (STATUSES.includes(f.status)) {
+  if (f.status === 'followup') {
+    const fu = followUpSql(today, followUpDays);
+    where.push(fu.sql);
+    args.push(...fu.args);
+  } else if (STATUSES.includes(f.status)) {
     where.push('l.status = ?');
     args.push(f.status);
     if (f.status === 'new') where.push("NOT EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND q.status = 'queued')"); // «Da contattare»: senza una presentazione già in coda
@@ -605,7 +623,7 @@ export function searchLeads(db, f = {}, { today = nowRome().date, limit = 100, o
     args.push(...Array(10).fill(like));
   }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const total = Number(db.prepare(`SELECT COUNT(*) AS n FROM leads l ${w}`).get(...args).n);
+  const total = Number(db.prepare(`SELECT COUNT(*) AS n FROM leads l ${MAIN} ${w}`).get(...args).n);
   const rows = db
     .prepare(`SELECT ${COLS}, (SELECT MIN(p.date) FROM lead_appointments p WHERE p.lead_id = l.id AND p.status = 'planned' AND p.date >= ?) AS next_appointment FROM leads l ${MAIN} ${w} ORDER BY ${SORTS[f.sort] ?? SORTS.next} LIMIT ? OFFSET ?`)
     .all(today, ...args, limit, offset);
@@ -616,14 +634,16 @@ export const leadRow = (db, id, today = nowRome().date) =>
   db.prepare(`SELECT ${COLS}, (SELECT MIN(p.date) FROM lead_appointments p WHERE p.lead_id = l.id AND p.status = 'planned' AND p.date >= ?) AS next_appointment FROM leads l ${MAIN} WHERE l.id = ?`).get(today, Number(id)) ?? null;
 
 /** I numeri della testata: quanti per stato e quanti richiami sono scaduti o per oggi. */
-export function leadCounts(db, today = nowRome().date) {
+export function leadCounts(db, today = nowRome().date, followUpDays = 7) {
   const by = Object.fromEntries(STATUSES.map((s) => [s, 0]));
   for (const r of db.prepare('SELECT status, COUNT(*) AS n FROM leads GROUP BY status').all()) by[r.status] = Number(r.n);
   const total = Object.values(by).reduce((a, b) => a + b, 0);
   // «Da contattare» non conta chi ha già una email di presentazione in coda (vedi searchLeads)
   by.new -= Number(db.prepare("SELECT COUNT(*) AS n FROM leads l WHERE l.status = 'new' AND EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND q.status = 'queued')").get().n);
   const due = db.prepare("SELECT COALESCE(SUM(next_action_on < ?), 0) AS overdue, COALESCE(SUM(next_action_on = ?), 0) AS today FROM leads WHERE next_action_on IS NOT NULL AND status != 'lost'").get(today, today);
-  return { total, by, overdue: Number(due.overdue), today: Number(due.today), due: Number(due.overdue) + Number(due.today) };
+  const fu = followUpSql(today, followUpDays);
+  const followup = Number(db.prepare(`SELECT COUNT(*) AS n FROM leads l ${MAIN} WHERE ${fu.sql}`).get(...fu.args).n);
+  return { total, by, followup, overdue: Number(due.overdue), today: Number(due.today), due: Number(due.overdue) + Number(due.today) };
 }
 
 /** I richiami da fare entro `days` giorni (compresi quelli scaduti), dal più urgente. */
@@ -634,6 +654,12 @@ export function dueLeads(db, today = nowRome().date, days = 7) {
 /** Da dove vengono i contatti (per il filtro «fonte»). */
 export const sourcesUsed = (db) => db.prepare("SELECT source, COUNT(*) AS n FROM leads WHERE source IS NOT NULL AND source != '' GROUP BY source ORDER BY n DESC, source COLLATE NOCASE LIMIT 60").all();
 export const countriesUsed = (db) => db.prepare("SELECT country, COUNT(*) AS n FROM leads WHERE country IS NOT NULL AND country != '' GROUP BY country ORDER BY n DESC").all();
+
+/** Le agenzie a cui mandare il sollecito (vedi followUpSql), le più vecchie per prime. */
+export function toFollowUp(db, today = nowRome().date, days = 7, limit = 8) {
+  const fu = followUpSql(today, days);
+  return db.prepare(`SELECT ${COLS} FROM leads l ${MAIN} WHERE ${fu.sql} ORDER BY l.priority, l.last_contact_on, l.id LIMIT ?`).all(...fu.args, limit);
+}
 
 /** I prossimi da contattare per la prima volta: con un indirizzo a cui scrivere, in ordine di priorità. */
 export function toContact(db, limit = 8) {

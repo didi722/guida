@@ -1037,6 +1037,10 @@ Una volta inviata finisce nel **Registro**, il contatto passa a *Contattata* e i
 
 **Contatti con una presentazione in coda.** Finché una email di presentazione o un sollecito è **in coda**, il contatto **non risulta più «Da contattare»**: esce da *Da contattare per primi* (in *Oggi*) e nell'elenco e nella scheda porta la pastiglia **Email in coda**. Quando l'email parte il contatto diventa *Contattata*; se la annulli torna *Da contattare*.
 
+**Da sollecitare.** Sono le agenzie *Contattate* da almeno i giorni scelti in *Email › Giorni prima del sollecito* (di base 7), senza risposta, con un indirizzo a cui scrivere, senza email in coda e senza un sollecito già mandato (ne parte uno solo). Le vedi subito in **Oggi** (il riquadro *Da sollecitare* e l'elenco, con *Scrivi il sollecito*) e nell'elenco Contatti con la scheda **Da sollecitare**: selezionale e usa *Scrivi il sollecito ai selezionati*.
+
+**Email in coda e cambio di stato.** Se una presentazione o un sollecito è in coda e il contatto passa a *Potenziale*, *In dialogo*, *Invitata*, *Cliente* o *Non interessata* (a mano o perché ha risposto), le email a freddo in coda **si annullano subito**, senza aspettare l'orario di invio.
+
 **Correggere il registro.** Ogni voce del registro ha un «Modifica»: puoi cambiare titolo, testo, giorno e referente, oppure toglierla. Stato e richiami non cambiano.
 
 **Invio in massa alle agenzie ancora da contattare.** La scheda **Da contattare** (e il suo numero) mostra solo chi non ha già una presentazione in coda. Unita al filtro **Email › Con indirizzo email** ottieni esattamente le agenzie a cui scrivere ancora: seleziona tutte le righe e usa «Metti in coda». Il filtro **Email › Con email in coda** mostra invece chi è già in coda.

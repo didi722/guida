@@ -275,7 +275,7 @@ test('al momento dell’invio si ricontrolla tutto: chi non vuole email, chi ha 
   assert.deepEqual(app.mail.sent.slice(before).map((m) => m.to), ['silenzio@x.it']);
   assert.match(app.mail.sent.at(-1).subject, /promemoria/i);
   const skipped = M.recentEmails(db).find((e) => e.lead_id === replied.id && e.template === 'followup');
-  assert.deepEqual([skipped.status, skipped.note], ['skipped', 'Nel frattempo il contatto è passato a «Potenziale»']);
+  assert.deepEqual([skipped.status, skipped.note], ['cancelled', 'Passata a «Potenziale»'], 'la risposta toglie subito il sollecito dalla coda, senza aspettare l’invio');
   assert.equal(M.queuedEmails(db).length, 0);
   // dopo il sollecito la guida ha una cosa da fare: telefonare o chiudere
   assert.match(L.getLead(db, quiet.id).next_action, /telefonare o chiudere/);
