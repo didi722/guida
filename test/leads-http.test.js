@@ -1081,3 +1081,26 @@ test('«Da sollecitare»: contattate da giorni, senza risposta, con indirizzo e 
     s.close();
   }
 });
+
+test('chi ha un sollecito (o una presentazione) in coda esce da «Da richiamare» di Oggi, dal conteggio e dal filtro; torna quando l’email parte o si annulla', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    const db = app.db;
+    const a = L.insertLead(db, L.cleanLead({ company: 'Con Sollecito', email: 'info@consollecito.it', status: 'contacted' }).value, { nowMs: Date.now() });
+    L.insertLead(db, L.cleanLead({ company: 'Senza Coda', email: 'info@senzacoda.it', status: 'contacted' }).value, { nowMs: Date.now() });
+    db.prepare("UPDATE leads SET next_action_on = ?, next_action = 'Ricontattare se non risponde'").run(today());
+    assert.equal(L.leadCounts(db, today()).due, 2);
+    const c = M.composeEmail(app, { lead: a, contact: null, template: 'followup' });
+    const em = M.queueEmail(db, { leadId: a.id, to: c.to, template: 'followup', lang: c.lang, subject: c.subject, body: c.body, sendAfter: Date.now() + 3_600_000 });
+    assert.deepEqual(L.dueLeads(db, today(), 7).map((l) => l.company), ['Senza Coda']);
+    assert.equal(L.leadCounts(db, today()).due, 1);
+    const oggi = await text(await admin('/admin/leads/today'));
+    assert.ok(!oggi.includes('Con Sollecito') || !/Da richiamare[^]*Con Sollecito/.test(oggi.split('Da sollecitare')[0]));
+    assert.equal(L.searchLeads(db, { due: 'today' }, { today: today() }).total, 1);
+    db.prepare("UPDATE lead_emails SET status = 'cancelled' WHERE id = ?").run(em.id);
+    assert.equal(L.leadCounts(db, today()).due, 2);
+  } finally {
+    s.close();
+  }
+});
