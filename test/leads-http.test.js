@@ -1141,3 +1141,24 @@ test('agenda: gli impegni dei calendari collegati (Google, Outlook) si vedono, s
     s.close();
   }
 });
+
+test('appuntamento «già nel mio calendario»: resta nel Commerciale ma non finisce nel calendario in abbonamento', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    const { id } = await addLead(s, { company: 'Eluxitaly' });
+    const d = addDays(today(), 5);
+    const a = L.addAppointment(app.db, id, { kind: 'video', date: d, start: '11:00', end: '11:45', place: 'https://meet.google.com/x' });
+    const b = L.addAppointment(app.db, id, { kind: 'video', date: d, start: '15:00', end: '15:30', inCalendar: true });
+    assert.deepEqual([L.getAppointment(app.db, a.id).in_calendar, L.getAppointment(app.db, b.id).in_calendar], [0, 1]);
+    const home = await text(await admin('/admin'));
+    const k = home.match(/calendar\.ics\?k=([\w-]+)/)[1];
+    const ics = await text(await s.anon(`/admin/calendar.ics?k=${k}`));
+    assert.match(ics, new RegExp(`UID:appuntamento-${a.id}@`));
+    assert.ok(!ics.includes(`UID:appuntamento-${b.id}@`));
+    assert.match(await text(await admin(`/admin/leads/appointment?edit=${b.id}`)), /name="inCalendar" value="1" checked/);
+    assert.match(await text(await admin('/admin/leads/appointment')), /name="inCalendar"/);
+  } finally {
+    s.close();
+  }
+});

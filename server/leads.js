@@ -699,7 +699,7 @@ function readAppointment(db, leadId, input) {
   const end = allDay ? '23:59' : String(input.end ?? '').trim();
   if (!isTime(start) || !isTime(end) || toMin(start) >= toMin(end)) throw new LeadError('time');
   const contactId = input.contactId && getContact(db, leadId, input.contactId) ? Number(input.contactId) : null;
-  return { kind, date, start, end, contactId, place: cleanText(input.place, 300) || null, notes: cleanText(input.notes, 1000) || null, blocks: input.blocks === undefined || input.blocks === null ? (APPT_BLOCKS[kind] ? 1 : 0) : input.blocks ? 1 : 0 };
+  return { kind, date, start, end, contactId, place: cleanText(input.place, 300) || null, notes: cleanText(input.notes, 1000) || null, blocks: input.blocks === undefined || input.blocks === null ? (APPT_BLOCKS[kind] ? 1 : 0) : input.blocks ? 1 : 0, inCalendar: input.inCalendar ? 1 : 0 };
 }
 
 const apptTitle = (a) => `${APPT_LABEL[a.kind]}, ${fmtDate(a.date, 'it', 'weekday')}${a.start_time === '00:00' && a.end_time === '23:59' ? ' (tutto il giorno)' : ` alle ${a.start_time}`}`;
@@ -726,8 +726,8 @@ export function addAppointment(db, leadId, input, nowMs = Date.now()) {
     if (!getLead(db, leadId)) throw new LeadError('notfound');
     const v = readAppointment(db, leadId, input);
     const row = db
-      .prepare('INSERT INTO lead_appointments(lead_id, contact_id, kind, date, start_time, end_time, place, notes, blocks, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-      .run(leadId, v.contactId, v.kind, v.date, v.start, v.end, v.place, v.notes, v.blocks, iso(nowMs));
+      .prepare('INSERT INTO lead_appointments(lead_id, contact_id, kind, date, start_time, end_time, place, notes, blocks, in_calendar, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+      .run(leadId, v.contactId, v.kind, v.date, v.start, v.end, v.place, v.notes, v.blocks, v.inCalendar, iso(nowMs));
     const appt = getAppointment(db, Number(row.lastInsertRowid));
     logActivity(db, leadId, { kind: 'appointment', contactId: v.contactId, title: `Fissato: ${apptTitle(appt)}`, body: [appt.place, appt.notes].filter(Boolean).join('\n'), nowMs });
     followAppointments(db, leadId, nowMs, { force: true }); // ha un appuntamento: il vecchio richiamo non serve più
@@ -742,7 +742,7 @@ export function updateAppointment(db, id, input, nowMs = Date.now()) {
     const cur = getAppointment(db, id);
     if (!cur || cur.status !== 'planned') return null;
     const v = readAppointment(db, cur.lead_id, input);
-    db.prepare('UPDATE lead_appointments SET contact_id = ?, kind = ?, date = ?, start_time = ?, end_time = ?, place = ?, notes = ?, blocks = ? WHERE id = ?').run(v.contactId, v.kind, v.date, v.start, v.end, v.place, v.notes, v.blocks, id);
+    db.prepare('UPDATE lead_appointments SET contact_id = ?, kind = ?, date = ?, start_time = ?, end_time = ?, place = ?, notes = ?, blocks = ?, in_calendar = ? WHERE id = ?').run(v.contactId, v.kind, v.date, v.start, v.end, v.place, v.notes, v.blocks, v.inCalendar, id);
     const next = getAppointment(db, id);
     if (cur.date !== next.date || cur.start_time !== next.start_time) logActivity(db, cur.lead_id, { kind: 'appointment', contactId: v.contactId, title: `Spostato: ${apptTitle(next)}`, nowMs });
     followAppointments(db, cur.lead_id, nowMs, { was: cur });

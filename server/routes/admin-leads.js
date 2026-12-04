@@ -237,7 +237,7 @@ export function adminLeadsRouter(app) {
   });
 
   // ───── appuntamenti ─────
-  const apptValues = (b) => ({ lead: b.lead, kind: b.kind, contactId: b.contactId, date: b.date, start: b.start, end: b.end, allDay: b.allDay === '1', place: b.place, notes: b.notes, blocks: b.blocks === '1' });
+  const apptValues = (b) => ({ lead: b.lead, kind: b.kind, contactId: b.contactId, date: b.date, start: b.start, end: b.end, allDay: b.allDay === '1', place: b.place, notes: b.notes, blocks: b.blocks === '1', inCalendar: b.inCalendar === '1' });
   const apptView = (req, res, { values, editing = null, error = '', status = 200 }) => {
     const t = nowRome().date;
     const lead = getLead(db, values.lead);
@@ -246,7 +246,7 @@ export function adminLeadsRouter(app) {
   r.get('/leads/appointment', (req, res) => {
     const edit = req.query.edit ? getAppointment(db, req.query.edit) : null;
     if (edit && edit.status === 'planned') {
-      return apptView(req, res, { editing: edit.id, values: { lead: edit.lead_id, kind: edit.kind, contactId: edit.contact_id, date: edit.date, start: edit.start_time, end: edit.end_time, allDay: edit.start_time === '00:00' && edit.end_time === '23:59', place: edit.place, notes: edit.notes, blocks: !!edit.blocks } });
+      return apptView(req, res, { editing: edit.id, values: { lead: edit.lead_id, kind: edit.kind, contactId: edit.contact_id, date: edit.date, start: edit.start_time, end: edit.end_time, allDay: edit.start_time === '00:00' && edit.end_time === '23:59', place: edit.place, notes: edit.notes, blocks: !!edit.blocks, inCalendar: !!edit.in_calendar } });
     }
     const date = isDate(String(req.query.date ?? '')) ? String(req.query.date) : undefined;
     apptView(req, res, { values: { lead: getLead(db, req.query.lead)?.id ?? '', date, kind: APPT_LABEL[req.query.kind] ? req.query.kind : 'visit' } });
