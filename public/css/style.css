@@ -1364,9 +1364,12 @@ ol.info-list { list-style: decimal; }
 .notice .inline-form { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; }
 .lead-dest { margin: 0 0 14px; } .lead-dest .label { margin-bottom: 2px; }
 /* appuntamenti commerciali in agenda */
+.ev-ext { background: rgba(60, 170, 150, 0.16); color: var(--text); border-left-color: #3caa96; }
+.acal-legend .legend.ev-ext { border-left-color: #3caa96; background: rgba(60, 170, 150, 0.22); }
 .ev-sales { background: rgba(74, 123, 208, 0.16); color: var(--text); border-left-color: #4a7bd0; }
 .acal-legend .legend.ev-sales { border-left-color: #4a7bd0; background: rgba(74, 123, 208, 0.22); }
 .agenda-sales { border-left: 4px solid #4a7bd0; }
+.agenda-ext { border-left: 4px solid #3caa96; cursor: default; }
 @media (max-width: 900px) { .lead-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .admin-nav a { padding: 7px 6px; font-size: 0.68rem; letter-spacing: 0.02em; } }
 @media (max-width: 400px) { .admin-nav a { padding: 7px 4px; font-size: 0.62rem; letter-spacing: 0; } }

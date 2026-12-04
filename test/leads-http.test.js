@@ -1123,3 +1123,21 @@ test('calendario in abbonamento: oltre alle prenotazioni ci sono i tour presi fu
     s.close();
   }
 });
+
+test('agenda: gli impegni dei calendari collegati (Google, Outlook) si vedono, senza contare come servizi', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    const d = addDays(today(), 3);
+    const src = app.calendars.add({ name: 'Google', url: 'https://calendar.example.com/private-x/basic.ics' });
+    app.db.prepare('INSERT INTO external_busy(source_id, date, start_time, end_time, title, uid) VALUES(?,?,?,?,?,?)').run(src.id, d, '11:00', '11:45', 'Videochiamata Eluxitaly', 'u1');
+    const list = await text(await admin('/admin?v=list'));
+    assert.match(list, /Videochiamata Eluxitaly/);
+    assert.match(list, /Dal calendario «Google»/);
+    const cal = await text(await admin(`/admin?v=cal&m=${d.slice(0, 7)}&d=${d}`));
+    assert.match(cal, /ev-ext/);
+    assert.match(cal, /11:00 Videochiamata Eluxitaly/);
+  } finally {
+    s.close();
+  }
+});

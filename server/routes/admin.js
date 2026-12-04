@@ -235,7 +235,9 @@ export function adminRouter(app) {
     const blockRows = db.prepare('SELECT * FROM blocks WHERE date BETWEEN ? AND ? ORDER BY date, start_time').all(from, to).map((x) => ({ ...x, blockKind: x.kind, kind: 'block' }));
     // appuntamenti commerciali (visite, videochiamate…): quelli fissati e quelli già fatti
     const salesRows = appointmentsBetween(db, from, to).map((a) => ({ ...a, apptKind: a.kind, kind: 'sales' }));
-    const itemsOn = (date) => [...rows.filter((b) => b.date === date).map((b) => ({ ...b, kind: 'booking' })), ...programRows.filter((x) => x.date === date), ...blockRows.filter((x) => x.date === date), ...salesRows.filter((x) => x.date === date)].sort((a, b) => toMin(a.start_time) - toMin(b.start_time));
+    // impegni dei calendari collegati (Google, Outlook…): si vedono in agenda e le loro ore non sono prenotabili
+    const extRows = app.calendars.busyBetween(from, to).map((x) => ({ ...x, kind: 'ext' }));
+    const itemsOn = (date) => [...rows.filter((b) => b.date === date).map((b) => ({ ...b, kind: 'booking' })), ...programRows.filter((x) => x.date === date), ...blockRows.filter((x) => x.date === date), ...salesRows.filter((x) => x.date === date), ...extRows.filter((x) => x.date === date)].sort((a, b) => toMin(a.start_time) - toMin(b.start_time));
     return { itemsOn };
   };
 
@@ -268,7 +270,7 @@ export function adminRouter(app) {
       const selected = wanted && cells.some((c) => c.date === wanted) ? wanted : cells.some((c) => c.date === today) ? today : dates[0];
       const [y, m] = month.split('-').map(Number);
       const shift = (n) => `${new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7)}`;
-      calendar = { month, prev: shift(-1), next: shift(1), cells, selected, selectedItems: cells.find((c) => c.date === selected).items, todayCount: agendaItems(today, today).itemsOn(today).filter((x) => x.kind !== 'block' && x.kind !== 'sales').length };
+      calendar = { month, prev: shift(-1), next: shift(1), cells, selected, selectedItems: cells.find((c) => c.date === selected).items, todayCount: agendaItems(today, today).itemsOn(today).filter((x) => x.kind !== 'block' && x.kind !== 'sales' && x.kind !== 'ext').length };
     }
     const programs = db.prepare(`SELECT COALESCE(SUM(status = 'new'), 0) AS todo, COALESCE(SUM(status IN ('quoted', 'accepted')), 0) AS waiting FROM programs`).get();
     const pendingPartners = db.prepare(`SELECT COUNT(*) n FROM accounts WHERE status = 'pending'`).get().n;
