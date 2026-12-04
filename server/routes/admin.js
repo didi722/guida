@@ -140,7 +140,17 @@ export function adminRouter(app) {
           url: `${cfg.baseUrl}/admin/leads/${a.lead_id}`,
         }),
       );
-    res.type('text/calendar; charset=utf-8').set('Cache-Control', 'no-cache').send(calendar(`${cfg.site.name} — prenotazioni`, [...events, ...appointments]));
+    // giornate dei programmi di più giorni (accettati o confermati) e tour presi fuori dal sito
+    const host = new URL(cfg.baseUrl).hostname;
+    const programDays = db
+      .prepare("SELECT d.*, p.ref, p.name, p.participants, p.proposal_title FROM program_days d JOIN programs p ON p.id = d.program_id WHERE d.date >= ? AND p.status IN ('accepted', 'confirmed') ORDER BY d.date, d.start_time")
+      .all(since)
+      .map((d) => eventLines({ uid: `programma-${d.id}@${host}`, date: d.date, start: d.start_time, end: d.end_time, summary: `Programma · ${d.title} · ${d.name}`, description: [d.ref, d.proposal_title, `${d.participants} persone`, d.description].filter(Boolean).join('\n'), url: `${cfg.baseUrl}/admin/programs/${d.program_id}` }));
+    const privateTours = db
+      .prepare("SELECT * FROM blocks WHERE kind = 'private' AND date >= ? ORDER BY date, start_time")
+      .all(since)
+      .map((x) => eventLines({ uid: `impegno-${x.id}@${host}`, date: x.date, start: x.start_time, end: x.end_time, summary: x.title || x.note || 'Tour fuori dal sito', description: x.details ?? '' }));
+    res.type('text/calendar; charset=utf-8').set('Cache-Control', 'no-cache').send(calendar(`${cfg.site.name} — prenotazioni`, [...events, ...appointments, ...programDays, ...privateTours], { refreshHours: 1 }));
   });
 
   // ───── accesso ─────

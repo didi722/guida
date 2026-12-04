@@ -1104,3 +1104,22 @@ test('chi ha un sollecito (o una presentazione) in coda esce da «Da richiamare�
     s.close();
   }
 });
+
+test('calendario in abbonamento: oltre alle prenotazioni ci sono i tour presi fuori dal sito e gli appuntamenti; il link avverte se parte da «localhost»', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    const d = addDays(today(), 10);
+    app.db.prepare("INSERT INTO blocks(date, start_time, end_time, note, title, details, kind, created_at) VALUES(?,?,?,?,?,?,'private',?)").run(d, '10:00', '12:00', 'Famiglia Verdi', 'Famiglia Verdi', 'Tour privato', new Date().toISOString());
+    app.db.prepare("INSERT INTO blocks(date, start_time, end_time, note, kind, created_at) VALUES(?,?,?,?,'external',?)").run(d, '15:00', '16:00', 'Chiusura', new Date().toISOString());
+    const home = await text(await admin('/admin'));
+    const k = home.match(/calendar\.ics\?k=([\w-]+)/)[1];
+    assert.match(home, /non è raggiungibile da fuori/);
+    const ics = await text(await s.anon(`/admin/calendar.ics?k=${k}`));
+    assert.match(ics, /SUMMARY:Famiglia Verdi/);
+    assert.ok(!ics.includes('Chiusura'), 'le chiusure non sono eventi');
+    assert.match(ics, /REFRESH-INTERVAL;VALUE=DURATION:PT1H/);
+  } finally {
+    s.close();
+  }
+});

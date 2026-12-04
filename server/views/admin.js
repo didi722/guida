@@ -214,7 +214,8 @@ ${view === 'cal' && calendar
 </form>
 <h2 class="h-sub spaced">Calendario sul telefono</h2>
 <div class="card pad"><p>Aggiungi questo indirizzo come <strong>calendario in abbonamento</strong> (Google Calendar, Apple Calendar, Outlook) per vedere le prenotazioni confermate (e le opzioni) insieme ai tuoi impegni. L'indirizzo è privato: non condividerlo.</p>
-<p><input class="copy-field" readonly value="${feedUrl}" data-select-all></p></div>`;
+<p><input class="copy-field" readonly value="${feedUrl}" data-select-all></p>
+${/^https?:\/\/(localhost|127\.|0\.0\.0\.0)/.test(feedUrl) ? html`<p class="field-error">Attenzione: questo indirizzo non è raggiungibile da fuori (parte da «localhost»). Imposta <code>BASE_URL</code> sull'indirizzo vero del sito (https://…) nelle impostazioni del server e riavvia: solo allora Outlook, Google e il telefono potranno leggerlo.</p>` : ''}</div>`;
   return adminLayout(ctx, { title: 'Agenda', active: '/admin', body, flash, scripts: `<script src="/js/admin-agenda.js?v=${ctx.app.assetVersion}" defer></script>` });
 }
 
