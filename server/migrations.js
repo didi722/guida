@@ -878,6 +878,11 @@ UPDATE leads SET status = 'potential'
    AND NOT EXISTS (SELECT 1 FROM lead_appointments p WHERE p.lead_id = leads.id);
 `;
 
+const V46_APPT_IN_CALENDAR = `
+-- Appuntamento commerciale che è già nel calendario personale (invito Google Meet o Teams): non va ripetuto nel calendario in abbonamento.
+ALTER TABLE lead_appointments ADD COLUMN in_calendar INTEGER NOT NULL DEFAULT 0;
+`;
+
 const V39_INVOICE_BATCHES = `
 -- «Paga tutto lo scaduto»: un solo pagamento con carta per più fatture dell'agenzia. Ogni riga ricorda quanto si chiedeva per fattura,
 -- così, se nel frattempo una è stata saldata in un altro modo, la sua quota si rimborsa.
@@ -985,6 +990,8 @@ export const MIGRATIONS = [
   V44_HOURLY_PRICES,
   // v45 — chi ha solo risposto è «Potenziale», non «In dialogo»
   V45_POTENTIAL,
+  // v46 — appuntamento già nel calendario personale: fuori dal feed
+  V46_APPT_IN_CALENDAR,
 ];
 
 export function migrate(db) {

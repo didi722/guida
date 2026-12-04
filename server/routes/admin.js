@@ -126,7 +126,7 @@ export function adminRouter(app) {
     });
     // visite, videochiamate e telefonate con le agenzie (solo quelle da fare)
     const appointments = db
-      .prepare("SELECT p.*, l.company, c.name AS contact_name, c.phone AS contact_phone, l.phone AS lead_phone FROM lead_appointments p JOIN leads l ON l.id = p.lead_id LEFT JOIN lead_contacts c ON c.id = p.contact_id WHERE p.status = 'planned' AND p.date >= ? ORDER BY p.date, p.start_time")
+      .prepare("SELECT p.*, l.company, c.name AS contact_name, c.phone AS contact_phone, l.phone AS lead_phone FROM lead_appointments p JOIN leads l ON l.id = p.lead_id LEFT JOIN lead_contacts c ON c.id = p.contact_id WHERE p.status = 'planned' AND p.in_calendar = 0 AND p.date >= ? ORDER BY p.date, p.start_time")
       .all(since)
       .map((a) =>
         eventLines({
