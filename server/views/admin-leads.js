@@ -49,11 +49,11 @@ const quickBtn = (id, code, label, { back = '', list = false, cls = 'btn-outline
     : html`<form method="post" action="/admin/leads/${id}/quick" ${confirm ? html`data-confirm="${confirm}"` : ''}>${BACK(back)}<input type="hidden" name="q" value="${code}"><button class="btn btn-sm ${cls}" type="submit" ${title ? html`title="${title}"` : ''}>${label}</button></form>`;
 const doneBtn = (id, back) => html`<form method="post" action="/admin/leads/${id}/next">${BACK(back)}<input type="hidden" name="on" value=""><button class="btn btn-sm btn-outline" type="submit">Fatto</button></form>`;
 
-const apptRow = (a, { today, back = '' } = {}) => html`<div class="agenda-item lead-appt ${a.status === 'done' ? 'is-done' : ''}">
+const apptRow = (a, { today, back = '' } = {}) => html`<div class="agenda-item lead-appt ${a.status === 'done' || a.status === 'cancelled' ? 'is-done' : ''}">
   <span class="agenda-time"><strong>${a.start_time === '00:00' && a.end_time === '23:59' ? 'Tutto' : a.start_time}</strong><small>${a.start_time === '00:00' && a.end_time === '23:59' ? 'il giorno' : a.end_time}</small></span>
   <span class="agenda-main"><strong><a href="/admin/leads/${a.lead_id}">${APPT_LABEL[a.kind]} · ${a.company}</a></strong>
     <small>${day(a.date)}${a.date === today ? ' (oggi)' : ''}${a.contact_name ? ` · ${a.contact_name}` : ''}${a.place ? html` · ${placeLink(a.place)}` : ''}${a.notes ? ` · ${a.notes}` : ''}</small></span>
-  <span class="agenda-state">${a.status === 'done' ? html`<span class="chip chip-done">Fatto</span>` : a.blocks ? html`<span class="chip">Ore non prenotabili</span>` : html`<span class="chip chip-done">Non toglie ore</span>`}
+  <span class="agenda-state">${a.status === 'done' ? html`<span class="chip chip-done">Fatto</span>` : a.status === 'cancelled' ? html`<span class="chip chip-err">Annullato</span>` : a.blocks ? html`<span class="chip">Ore non prenotabili</span>` : html`<span class="chip chip-done">Non toglie ore</span>`}
     ${a.status === 'planned' ? html`<span class="lead-appt-actions"><a class="btn btn-sm btn-outline" href="/admin/leads/appointment?edit=${a.id}">Modifica</a>${doneForm(a, back)}</span>` : ''}</span>
 </div>`;
 
@@ -313,7 +313,7 @@ ${fresh ? html`<div class="notice ${fresh.sent ? 'notice-ok' : 'notice-err'}" ro
 </div>
 <section class="card pad lead-card"><div class="lead-card-head"><h2>Appuntamenti</h2><a class="btn btn-sm btn-gold" href="/admin/leads/appointment?lead=${l.id}">Fissa un appuntamento</a></div>
   ${planned.length ? html`<div class="lead-appts">${planned.map((a) => apptRow(a, { today }))}</div>` : html`<p class="muted">Nessun appuntamento fissato. Una visita in azienda o una videochiamata compare anche nell’<a href="/admin">agenda</a>.</p>`}
-  ${past.length ? html`<details class="lead-more"><summary>Passati (${past.length})</summary><div class="lead-appts">${past.map((a) => apptRow(a, { today }))}</div></details>` : ''}</section>
+  ${past.length ? html`<details class="lead-more"><summary>Fatti e annullati (${past.length})</summary><div class="lead-appts">${past.map((a) => apptRow(a, { today }))}</div></details>` : ''}</section>
 <section class="card pad lead-card"><div class="lead-card-head"><h2>Email</h2>${canMail ? html`<a class="btn btn-sm btn-outline" href="/admin/leads/${l.id}/mail">Scrivi</a>` : ''}</div>
   ${emails.length ? html`<ul class="plain lead-emails">${emails.map((e) => {
     const [chip, label] = EMAIL_STATE[e.status] ?? ['', e.status];

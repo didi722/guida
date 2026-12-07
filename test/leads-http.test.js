@@ -1201,3 +1201,18 @@ test('elenco Contatti: chi ha un sollecito in coda non è in rosso (scaduto) e p
     s.close();
   }
 });
+
+test('scheda contatto: un appuntamento annullato è «Annullato» (non «Ore non prenotabili») e sta tra «Fatti e annullati»', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    const { id } = await addLead(s, { company: 'Eluxitaly' });
+    const a = L.addAppointment(app.db, id, { kind: 'video', date: addDays(today(), 3), start: '11:00', end: '12:00' });
+    L.cancelAppointment(app.db, a.id);
+    const page = await text(await admin(`/admin/leads/${id}`));
+    assert.match(page, /Fatti e annullati \(1\)/);
+    assert.match(page, /<span class="chip chip-err">Annullato<\/span>/);
+  } finally {
+    s.close();
+  }
+});
