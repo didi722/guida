@@ -1216,3 +1216,17 @@ test('scheda contatto: un appuntamento annullato è «Annullato» (non «Ore non
     s.close();
   }
 });
+
+test('«← Tutti i contatti» riporta all’elenco filtrato da cui si è venuti', async () => {
+  const s = await start();
+  try {
+    const { admin } = s;
+    const { id } = await addLead(s, { company: 'Keiku Travel' });
+    await admin('/admin/leads?status=potential&email=has&page=2');
+    assert.match(await text(await admin(`/admin/leads/${id}`)), /<a href="\/admin\/leads\?status=potential&amp;email=has&amp;page=2">← Tutti i contatti<\/a>/);
+    await admin('/admin/leads');
+    assert.match(await text(await admin(`/admin/leads/${id}`)), /<a href="\/admin\/leads">← Tutti i contatti<\/a>/);
+  } finally {
+    s.close();
+  }
+});

@@ -1,6 +1,7 @@
 // Pannello › Commerciale: Oggi, elenco e scheda dei contatti, referenti, registro, appuntamenti, invito e profilo B2B, importazione ed esportazione.
 // (Scrivere le email, la coda e i modelli sono in admin-leads-mail.js.)
 import express from 'express';
+import { parseCookies, setCookie, clearCookie } from '../auth.js';
 import { optionalPhone } from '../countries.js';
 import { send } from '../http.js';
 import {
@@ -81,6 +82,7 @@ export function adminLeadsRouter(app) {
   const errorOf = (req) => ERR[String(req.query.err ?? '')] ?? '';
   const dest = (back, id) => (back === 'today' ? '/admin/leads/today' : `/admin/leads/${id}`);
   const withOk = (url, ok) => `${url}${url.includes('?') ? '&' : '?'}ok=${ok}`;
+  const LIST_COOKIE = 'll'; // l'ultimo elenco Contatti aperto (filtri e pagina): la freccia «← Tutti i contatti» della scheda ci riporta
   const retQs = (v) => (/^\?[\w=&%.+-]*$/.test(String(v ?? '')) ? String(v) : '');
 
   // ───── lettura dei moduli ─────
@@ -129,6 +131,9 @@ export function adminLeadsRouter(app) {
     };
     const pageSize = 100;
     const page = Math.max(1, int(q.page) ?? 1);
+    const back = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    if (back && retQs(back) && back.length < 500) setCookie(res, app.cfg, LIST_COOKIE, back, { maxAgeSec: 30 * 24 * 3600 });
+    else clearCookie(res, app.cfg, LIST_COOKIE);
     const { rows, total } = searchLeads(db, filters, { today: t, limit: pageSize, offset: (page - 1) * pageSize, followUpDays: sendSettings(db).followUpDays });
     send(res, leadsPage(ctxOf(req), { rows, total, filters, counts: leadCounts(db, t, sendSettings(db).followUpDays), countries: countriesUsed(db), sources: sourcesUsed(db), page, pageSize, today: t, flash: flash(req), error: errorOf(req) }));
   });
@@ -301,7 +306,7 @@ export function adminLeadsRouter(app) {
     const account = accountOf(db, current);
     send(res, leadPage(ctxOf(req), {
       lead: current, contacts: listContacts(db, lead.id), timeline: timeline(db, lead.id), appointments: leadAppointments(db, lead.id), emails: leadEmails(db, lead.id), account,
-      stats: account ? accountStats(db, account.id) : { bookings: 0, lastDate: null }, today: t, sources: sourcesUsed(db), flash: flash(req), error: errorOf(req), ...extra,
+      stats: account ? accountStats(db, account.id) : { bookings: 0, lastDate: null }, today: t, sources: sourcesUsed(db), flash: flash(req), error: errorOf(req), listQs: retQs(parseCookies(req.headers.cookie)[LIST_COOKIE]), ...extra,
     }), status);
   };
   r.get('/leads/:id', (req, res, next) => {
