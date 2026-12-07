@@ -227,13 +227,13 @@ const EMAIL_STATE = { queued: ['chip-warn', 'In coda'], sent: ['chip-ok', 'Invia
 /**
  * @param {object} o lead, contacts, timeline, appointments, emails, account, stats, today, sources, flash, error, fresh ({ kind: 'invite'|'profile', url, sent })
  */
-export function leadPage(ctx, { lead: l, contacts, timeline, appointments, emails, account, stats, today, sources = [], flash = '', error = '', fresh = null, values = null }) {
+export function leadPage(ctx, { lead: l, contacts, timeline, appointments, emails, account, stats, today, sources = [], flash = '', error = '', fresh = null, values = null, listQs = '' }) {
   const canMail = l.email_ok && (l.email || contacts.some((c) => c.email));
   const planned = appointments.filter((a) => a.status === 'planned');
   const past = appointments.filter((a) => a.status !== 'planned');
   const edit = values ?? l;
   const body = html`
-<p class="back-link"><a href="/admin/leads">← Tutti i contatti</a></p>
+<p class="back-link"><a href="/admin/leads${listQs}">← Tutti i contatti</a></p>
 <div class="lead-head"><div><p class="lead-chips">${statusChip(l.status, emails.filter((e) => e.status === 'queued').length)} ${priorityChip(l.priority)}${l.account_id ? html` <a class="chip chip-ok" href="/admin/partners/${l.account_id}">Profilo B2B</a>` : ''}</p>
   <p class="lead-sub muted">${[KIND_LABEL[l.kind], l.city, l.country && countryName(l.country, 'it'), l.source && `fonte: ${l.source}`].filter(Boolean).join(' · ')}</p></div>
   <div class="btn-row">${canMail ? html`<a class="btn btn-gold" href="/admin/leads/${l.id}/mail">Scrivi un’email</a>` : ''}<a class="btn btn-outline" href="/admin/leads/appointment?lead=${l.id}">Fissa un appuntamento</a></div></div>
