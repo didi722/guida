@@ -160,6 +160,8 @@ Il pannello contiene i dati dei clienti e le fatture: oltre alla password puoi c
 
 **Gli impegni dei calendari collegati si vedono in Agenda** (elenco e calendario del mese, in verde-acqua, con il nome del calendario e «ore non prenotabili»): sono solo da vedere, si modificano nel calendario d'origine. Non contano tra i servizi del giorno.
 
+**Gli impegni di Google in «Oggi».** In *Commerciale › Oggi*, sotto *Appuntamenti*, compare anche *Dal tuo calendario*: gli impegni dei prossimi 7 giorni letti dai calendari collegati (per esempio un invito Google Meet), solo da vedere. Entrano anche nel numero «Appuntamenti». Per seguirne l'esito e il richiamo, fissa l'appuntamento nel Commerciale e spunta *Già nel mio calendario*.
+
 **Un invito che hai già nel calendario.** Quando fissi un appuntamento commerciale che è un invito Google Meet o Teams già accettato, spunta **«Già nel mio calendario»**: l'appuntamento resta nel Commerciale (registro, «com'è andata?», richiamo) ma non si ripete nel calendario in abbonamento, così non lo vedi due volte.
 
 **Anche Outlook verso il sito.** Il collegamento nell'altra direzione c'è già: in *Disponibilità › Calendari collegati* incolla l'indirizzo iCal del tuo calendario (per Outlook.com: *Impostazioni › Calendario › Calendari condivisi › Pubblica un calendario*, permessi «Può vedere tutti i dettagli», formato ICS). Gli eventi segnati «Occupato» (anche gli inviti alle videochiamate che hai accettato) bloccano da soli quegli orari sul sito; quelli «Libero» o cancellati no.

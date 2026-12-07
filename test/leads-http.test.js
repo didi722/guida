@@ -1162,3 +1162,21 @@ test('appuntamento «già nel mio calendario»: resta nel Commerciale ma non fin
     s.close();
   }
 });
+
+test('Commerciale › Oggi: gli impegni dei calendari collegati compaiono tra gli appuntamenti', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    await addLead(s, { company: 'Lovivo Tour' });
+    const src = app.calendars.add({ name: 'Google', url: 'https://calendar.example.com/private-y/basic.ics' });
+    app.db.prepare('INSERT INTO external_busy(source_id, date, start_time, end_time, title, uid) VALUES(?,?,?,?,?,?)').run(src.id, addDays(today(), 2), '11:00', '12:00', 'Collaborazione Lovivo', 'u2');
+    app.db.prepare('INSERT INTO external_busy(source_id, date, start_time, end_time, title, uid) VALUES(?,?,?,?,?,?)').run(src.id, addDays(today(), 20), '11:00', '12:00', 'Troppo lontano', 'u3');
+    const page = await text(await admin('/admin/leads/today'));
+    assert.match(page, /Dal tuo calendario/);
+    assert.match(page, /Collaborazione Lovivo/);
+    assert.ok(!page.includes('Troppo lontano'));
+    assert.ok(!page.includes('Nessun appuntamento nei prossimi 7 giorni'));
+  } finally {
+    s.close();
+  }
+});
