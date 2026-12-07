@@ -1180,3 +1180,24 @@ test('Commerciale › Oggi: gli impegni dei calendari collegati compaiono tra gl
     s.close();
   }
 });
+
+test('elenco Contatti: chi ha un sollecito in coda non è in rosso (scaduto) e porta «Email in coda»', async () => {
+  const s = await start();
+  try {
+    const { app, admin } = s;
+    const a = L.insertLead(app.db, L.cleanLead({ company: 'Con Coda', email: 'info@concoda.it', status: 'contacted' }).value, { nowMs: Date.now() });
+    L.insertLead(app.db, L.cleanLead({ company: 'Senza Coda', email: 'info@senzacoda2.it', status: 'contacted' }).value, { nowMs: Date.now() });
+    app.db.prepare("UPDATE leads SET next_action_on = ?, next_action = 'Ricontattare se non risponde'").run(addDays(today(), -3));
+    const c = M.composeEmail(app, { lead: a, contact: null, template: 'followup' });
+    M.queueEmail(app.db, { leadId: a.id, to: c.to, template: 'followup', lang: c.lang, subject: c.subject, body: c.body, sendAfter: Date.now() + 3_600_000 });
+    const page = await text(await admin('/admin/leads'));
+    const rows = page.split('<tr class=').slice(1);
+    const con = rows.find((r) => r.includes('Con Coda'));
+    const senza = rows.find((r) => r.includes('Senza Coda'));
+    assert.ok(!con.startsWith('"row-overdue"'), 'con la mail in coda non è scaduto');
+    assert.match(con, /Email in coda/);
+    assert.ok(senza.startsWith('"row-overdue"'));
+  } finally {
+    s.close();
+  }
+});

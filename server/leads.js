@@ -546,7 +546,7 @@ export function duplicateIndex(db) {
 
 // ───────────── elenchi e numeri ─────────────
 const MAIN = 'LEFT JOIN lead_contacts mc ON mc.id = (SELECT id FROM lead_contacts WHERE lead_id = l.id ORDER BY is_main DESC, id LIMIT 1) LEFT JOIN accounts a ON a.id = l.account_id';
-const COLS = 'l.*, mc.name AS contact_name, mc.role AS contact_role, mc.email AS contact_email, mc.phone AS contact_phone, a.status AS account_status, (SELECT COUNT(*) FROM lead_emails q WHERE q.lead_id = l.id AND q.status = \'queued\') AS queued';
+const COLS = 'l.*, mc.name AS contact_name, mc.role AS contact_role, mc.email AS contact_email, mc.phone AS contact_phone, a.status AS account_status, (SELECT COUNT(*) FROM lead_emails q WHERE q.lead_id = l.id AND q.status = \'queued\') AS queued, (SELECT COUNT(*) FROM lead_emails q WHERE q.lead_id = l.id AND q.status = \'queued\' AND q.template IN (\'presentation\', \'followup\')) AS cold_queued';
 /** Chi ha già una presentazione o un sollecito in coda non va richiamato né sollecitato: l'email parte da sola. */
 const COLD_QUEUED_SQL = "AND NOT EXISTS (SELECT 1 FROM lead_emails q WHERE q.lead_id = l.id AND q.status = 'queued' AND q.template IN ('presentation', 'followup'))";
 const SORTS = {
