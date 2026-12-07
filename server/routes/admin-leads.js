@@ -114,7 +114,7 @@ export function adminLeadsRouter(app) {
     syncAccounts(db);
     const t = nowRome().date;
     send(res, todayPage(ctxOf(req), {
-      today: t, counts: leadCounts(db, t, sendSettings(db).followUpDays), followUps: toFollowUp(db, t, sendSettings(db).followUpDays, 8), due: dueLeads(db, t, 7), appointments: plannedAppointments(db, { from: t, to: addDays(t, 14) }), toClose: plannedAppointments(db, { before: t }),
+      today: t, counts: leadCounts(db, t, sendSettings(db).followUpDays), external: app.calendars.busyBetween(t, addDays(t, 7)), followUps: toFollowUp(db, t, sendSettings(db).followUpDays, 8), due: dueLeads(db, t, 7), appointments: plannedAppointments(db, { from: t, to: addDays(t, 14) }), toClose: plannedAppointments(db, { before: t }),
       queue: { count: queuedCount(db), paused: sendSettings(db).paused }, toContact: toContact(db, 8), registered: unlinkedAccounts(db), flash: flash(req),
     }));
   });

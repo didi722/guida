@@ -72,7 +72,7 @@ const doneForm = (a, back = '') => html`<details class="lead-more"><summary clas
  * La coda di lavoro: appuntamenti, richiami scaduti e di oggi, email in coda, i prossimi da contattare per la prima volta.
  * @param {object} o { today, counts, due, appointments, toClose, queue, toContact, registered }
  */
-export function todayPage(ctx, { today, counts, due, appointments, toClose, queue, toContact, followUps = [], registered, flash = '' }) {
+export function todayPage(ctx, { today, counts, due, appointments, toClose, queue, toContact, followUps = [], external = [], registered, flash = '' }) {
   const overdue = due.filter((l) => l.next_action_on < today);
   const dueToday = due.filter((l) => l.next_action_on === today);
   const soon = due.filter((l) => l.next_action_on > today);
@@ -90,7 +90,7 @@ export function todayPage(ctx, { today, counts, due, appointments, toClose, queu
   const body = html`
 <div class="kpis">
   <a class="kpi ${counts.due ? 'kpi-warn' : ''}" href="/admin/leads?due=today"><span class="kpi-l">Da richiamare</span><strong class="kpi-n">${counts.due}</strong><span class="kpi-s">${counts.overdue ? `${counts.overdue} scaduti` : 'oggi e scaduti'}</span></a>
-  <a class="kpi" href="#appuntamenti"><span class="kpi-l">Appuntamenti</span><strong class="kpi-n">${week.length}</strong><span class="kpi-s">nei prossimi 7 giorni</span></a>
+  <a class="kpi" href="#appuntamenti"><span class="kpi-l">Appuntamenti</span><strong class="kpi-n">${week.length + external.length}</strong><span class="kpi-s">nei prossimi 7 giorni</span></a>
   <a class="kpi" href="/admin/leads/mail"><span class="kpi-l">Email in coda</span><strong class="kpi-n">${queue.count}</strong><span class="kpi-s">${queue.paused ? 'invio in pausa' : queue.count ? 'partono da sole' : 'nessuna'}</span></a>
   <a class="kpi ${counts.followup ? 'kpi-warn' : ''}" href="/admin/leads?status=followup"><span class="kpi-l">Da sollecitare</span><strong class="kpi-n">${counts.followup}</strong><span class="kpi-s">${counts.followup ? 'nessuna risposta' : 'nessuno'}</span></a>
   <a class="kpi" href="/admin/leads?status=new"><span class="kpi-l">Da contattare</span><strong class="kpi-n">${counts.by.new}</strong><span class="kpi-s">${plural(counts.by.client, 'cliente', 'clienti')} · ${counts.total} in tutto</span></a>
@@ -101,7 +101,8 @@ ${counts.total === 0
   : html`${registered ? html`<div class="notice notice-info" role="note"><strong>${plural(registered, 'agenzia registrata sul sito non è', 'agenzie registrate sul sito non sono')}</strong> ancora tra i contatti. <form class="inline-form" method="post" action="/admin/leads/registered"><button class="btn btn-sm btn-outline" type="submit">Aggiungile</button></form></div>` : ''}
 <section id="appuntamenti"><h2 class="h-sub spaced">Appuntamenti</h2>
 ${toClose.length ? html`<div class="notice notice-info" role="note"><strong>${plural(toClose.length, 'appuntamento passato', 'appuntamenti passati')} da chiudere:</strong> com’è andata?</div><div class="card">${toClose.map((a) => apptRow(a, { today, back: 'today' }))}</div>` : ''}
-${week.length ? html`<div class="card">${week.map((a) => apptRow(a, { today, back: 'today' }))}</div>` : html`<p class="muted">Nessun appuntamento nei prossimi 7 giorni. <a href="/admin/leads/appointment">Fissa una visita o una videochiamata</a>: compare anche nell’agenda.</p>`}</section>
+${week.length ? html`<div class="card">${week.map((a) => apptRow(a, { today, back: 'today' }))}</div>` : external.length ? '' : html`<p class="muted">Nessun appuntamento nei prossimi 7 giorni. <a href="/admin/leads/appointment">Fissa una visita o una videochiamata</a>: compare anche nell’agenda.</p>`}
+${external.length ? html`<h3 class="due-title">Dal tuo calendario <span class="chip">${external.length}</span></h3><div class="card">${external.map((e) => html`<div class="agenda-item agenda-ext"><span class="agenda-time"><strong>${e.start_time === '00:00' && e.end_time >= '23:59' ? 'Tutto' : e.start_time}</strong><small>${e.start_time === '00:00' && e.end_time >= '23:59' ? 'il giorno' : e.end_time}</small></span><span class="agenda-main"><strong>${e.title || 'Impegno'}</strong><small>${fmtDate(e.date, 'it', 'weekday')} · dal calendario «${e.source}»</small></span><span class="agenda-state"><small>solo da vedere</small></span></div>`)}</div>` : ''}</section>
 <section><h2 class="h-sub spaced">Da richiamare</h2>
 ${due.length ? html`${group('Scaduti', overdue, 'is-late')}${group('Oggi', dueToday)}${group('Nei prossimi giorni', soon)}` : html`<p class="muted">Nessun richiamo in programma. Quando registri una telefonata o un’email, scegli <em>«Ricontattare tra…»</em>: il contatto torna qui nel giorno giusto.</p>`}</section>
 ${followUps.length ? html`<section><h2 class="h-sub spaced">Da sollecitare</h2><p class="small muted">Contattate da qualche giorno e senza risposta: un promemoria gentile.</p><div class="card">${followUps.map((l) => html`<div class="due-row"><div class="due-main"><span class="due-name"><strong><a href="/admin/leads/${l.id}">${l.company}</a></strong> ${priorityChip(l.priority)}</span><small class="muted">${[l.contact_name, l.country && countryName(l.country, 'it'), `ultimo contatto ${day(l.last_contact_on)}`].filter(Boolean).join(' · ')}</small><small>${reach({ email: l.contact_email ?? l.email, phone: l.contact_phone ?? l.phone })}</small></div>
