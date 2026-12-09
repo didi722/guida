@@ -143,7 +143,7 @@ export function slotsForDay(ctx, cfg, tour, date, { pax = 1, channel = 'b2c', no
     }
     if (conflict) continue;
     for (const bl of dayBlocks) {
-      if (s < toMin(bl.end_time) && toMin(bl.start_time) < eb) {
+      if (s < toMin(bl.end_time) + buf && toMin(bl.start_time) < eb) { // la pausa vale prima e dopo ogni impegno (anche una videochiamata o un evento di Google)
         conflict = true;
         break;
       }
