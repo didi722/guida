@@ -1230,3 +1230,21 @@ test('«← Tutti i contatti» riporta all’elenco filtrato da cui si è venuti
     s.close();
   }
 });
+
+test('margine dopo un impegno: una videochiamata che finisce alle 11:45 non lascia prenotare un tour alle 12:00', async () => {
+  const s = await start();
+  try {
+    const { app } = s;
+    const { id } = await addLead(s, { company: 'Eluxitaly' });
+    const d = addDays(today(), 12);
+    L.addAppointment(app.db, id, { kind: 'video', date: d, start: '10:00', end: '11:45', blocks: true });
+    const { daySlots } = await import('../server/availability.js');
+    const tour = app.content.tour('guida-a-ore');
+    const times = daySlots(app.db, app.cfg, tour, d, { nowMs: Date.now() }).map((x) => x.time);
+    assert.ok(times.length > 0, 'il giorno ha comunque degli orari');
+    assert.ok(!times.includes('11:45') && !times.includes('12:00'), 'meno di mezz’ora dopo non si prenota');
+    assert.ok(times.every((t) => t < '10:00' || t >= '12:15'), times.join(','));
+  } finally {
+    s.close();
+  }
+});

@@ -66,9 +66,9 @@ test('gli impegni del calendario personale bloccano le disponibilità (fusi, gio
   assert.deepEqual(times(app, 'shared', '2027-01-13'), ['09:30', '14:30'], 'evento libero ignorato');
   assert.deepEqual(times(app, 'shared', '2027-01-14'), [], 'ferie: giorno intero');
   assert.deepEqual(times(app, 'private', '2027-01-14'), []);
-  // il servizio privato a orario libero evita la pausa prima dell'impegno (14:30 − 30' − 2h = 12:00)
+  // il servizio privato a orario libero lascia la pausa prima dell'impegno (14:30 − 30' − 2h = 12:00) e anche dopo (15:30 + 30' = 16:00)
   const priv = times(app, 'private', '2027-01-12');
-  assert.ok(priv.includes('12:00') && !priv.includes('12:30') && !priv.includes('15:00') && priv.includes('15:30'));
+  assert.ok(priv.includes('12:00') && !priv.includes('12:30') && !priv.includes('15:00') && !priv.includes('15:30') && priv.includes('16:00'), 'mezz’ora di margine dopo l’impegno');
   // un cliente non può nemmeno prenotare quell'orario a mano
   assert.throws(() => createBooking(app, base({ date: '2027-01-12', time: '14:30', paymentMethod: 'onsite' }), NOW), (e) => e.code === 'unavailable');
   assert.equal(app.db.prepare('SELECT COUNT(*) n FROM calendar_sources').get().n, 1);
