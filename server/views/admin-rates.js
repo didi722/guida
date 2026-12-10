@@ -1,6 +1,7 @@
 // Sito › Tariffe a ore: il modulo con tutte le cifre (scaglioni, ora extra, supplementi, giorni festivi).
 import { html, raw } from '../html.js';
 import { BRACKETS, SERVICES, extraFieldName, priceFieldName } from '../rates.js';
+import { LANG_META } from '../langs.js';
 import { formatMoney } from '../util.js';
 import { adminLayout } from './admin.js';
 import { hourlyPriceText } from './admin-tours.js';
@@ -37,6 +38,11 @@ export function ratesPage(ctx, { rates, values = null, errors = {}, custom = fal
 
   const body = html`
 <p class="muted">Qui scrivi le tue <strong>tariffe a ore</strong>: valgono per le <strong>nuove</strong> prenotazioni (quelle già fatte conservano il loro conto). Gli importi sono <strong>per l’intero gruppo</strong>, in euro. Il sito calcola da solo festivi, notturno e auricolari dalla data e dall’orario scelti dal cliente.</p>
+<div class="card pad rate-sheet-card">
+  <h2>Listino per le agenzie (PDF)</h2>
+  <p class="muted small">Una pagina con le tue <strong>tariffe partner standard</strong>, i supplementi festivi, notturno e auricolari, le condizioni di annullo e di pagamento e il collegamento per richiedere l’accesso. Si compila da sola con le cifre e le impostazioni <strong>salvate</strong> (se le cambi qui sotto, salva e riscarica). Scaricalo e mandalo in allegato.</p>
+  <p class="btn-row">${Object.entries(LANG_META).map(([code, m]) => html`<a class="btn btn-outline" href="/admin/rates/listino.pdf?lang=${code}" download="listino-agenzie-${code}.pdf">Scarica · ${m.name}</a> `)}</p>
+</div>
 ${fixedPrivate.length ? html`<div class="notice notice-err" role="alert"><strong>Attenzione:</strong> ${fixedPrivate.length === 1 ? 'questo servizio privato ha' : 'questi servizi privati hanno'} un <strong>prezzo fisso</strong> e non ${fixedPrivate.length === 1 ? 'segue' : 'seguono'} le tariffe a ore: ${fixedPrivate.map((t, i) => html`${i ? ', ' : ''}<a href="/admin/tours/${t.slug}">${t.i18n.it.title}</a> (${formatMoney(t.priceCents, 'it')})`)}. Se cambi le tariffe, quel prezzo resta com’è: per farlo seguire la tabella, apri il tour e scegli <em>A ore</em>.</div>` : ''}
 ${custom ? '' : html`<div class="notice notice-ok" role="note">Stai usando le <strong>cifre iniziali</strong>, un punto di partenza pensato guardando le tariffe di altre guide e associazioni di Venezia: controllale e adattale a te, con il tuo commercialista.</div>`}
 <form method="post" action="/admin/rates" class="form rates-form">

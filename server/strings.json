@@ -10156,5 +10156,149 @@
   "The transfer did not arrive by {until}, so the spot has been released. If you have already paid, reply to this email; otherwise you can book again on the website.",
   "La transferencia no llegó antes del {until}, así que la plaza se ha liberado. Si ya has pagado, responde a este correo; si no, puedes reservar de nuevo en la web.",
   "{until}までに入金が確認できなかったため、枠を解放しました。すでにお支払い済みの場合は、このメールにご返信ください。そうでない場合は、サイトから改めてご予約いただけます。"
+ ],
+ "ratesheet.label": [
+  "Listino agenzie",
+  "Agency rates",
+  "Tarifas para agencias",
+  "旅行会社向け料金表"
+ ],
+ "ratesheet.eyebrow": [
+  "Per agenzie, tour operator e DMC",
+  "For agencies, tour operators and DMCs",
+  "Para agencias, tour operadores y DMC",
+  "旅行会社・ツアーオペレーター・DMC向け"
+ ],
+ "ratesheet.title": [
+  "Tariffe partner",
+  "Partner rates",
+  "Tarifas para colaboradores",
+  "パートナー料金"
+ ],
+ "ratesheet.subtitle": [
+  "Guida turistica a Venezia · listino aggiornato al {date}",
+  "Tourist guide in Venice · price list updated {date}",
+  "Guía turístico en Venecia · tarifas actualizadas el {date}",
+  "ヴェネツィア観光ガイド · {date}時点の料金表"
+ ],
+ "ratesheet.rates": [
+  "Tariffe per gruppo",
+  "Rates per group",
+  "Tarifas por grupo",
+  "グループ料金"
+ ],
+ "ratesheet.service": [
+  "Servizio",
+  "Service",
+  "Servicio",
+  "サービス"
+ ],
+ "ratesheet.extra": [
+  "Ora in più",
+  "Extra hour",
+  "Hora extra",
+  "延長1時間"
+ ],
+ "ratesheet.terms": [
+  "Condizioni",
+  "Terms",
+  "Condiciones",
+  "ご利用条件"
+ ],
+ "ratesheet.cancel": [
+  "Annullo",
+  "Cancellation",
+  "Cancelación",
+  "キャンセル"
+ ],
+ "ratesheet.notice": [
+  "Preavviso",
+  "Notice",
+  "Antelación",
+  "予約の期限"
+ ],
+ "ratesheet.noticeText": [
+  "Si prenota fino a {when} prima dell’inizio del servizio.",
+  "Bookings are accepted up to {when} before the service starts.",
+  "Se puede reservar hasta {when} antes del inicio del servicio.",
+  "サービス開始の{when}前まで予約できます。"
+ ],
+ "ratesheet.option": [
+  "Opzione",
+  "Option",
+  "Opción",
+  "仮押さえ"
+ ],
+ "ratesheet.optionText": [
+  "Se il cliente non ha ancora deciso, puoi opzionare la data senza pagare e senza impegno: resta tua fino alla scadenza, poi si libera da sola.",
+  "If your client has not decided yet, you can place an option on the date at no charge and with no commitment: it stays yours until it expires, then it is released automatically.",
+  "Si tu cliente aún no ha decidido, puedes poner una opción sobre la fecha sin pagar y sin compromiso: es tuya hasta que caduca y después se libera sola.",
+  "お客様がまだ決めていない場合は、支払いも契約もなしで日程を仮押さえできます。期限まで確保され、その後は自動的に解除されます。"
+ ],
+ "ratesheet.payment": [
+  "Pagamento",
+  "Payment",
+  "Pago",
+  "お支払い"
+ ],
+ "ratesheet.payInvoice": [
+  "Fattura con pagamento a {days} giorni, per le agenzie abilitate.",
+  "Invoice payable within {days} days, for approved agencies.",
+  "Factura con pago a {days} días, para las agencias habilitadas.",
+  "承認された旅行会社には、請求書払い({days}日以内)をご利用いただけます。"
+ ],
+ "ratesheet.payCard": [
+  "Carta di credito online.",
+  "Credit card online.",
+  "Tarjeta de crédito en línea.",
+  "オンラインでのクレジットカード決済。"
+ ],
+ "ratesheet.payTransfer": [
+  "Bonifico anticipato: il posto resta trattenuto {days} giorni.",
+  "Advance bank transfer: the slot is held for {days} days.",
+  "Transferencia anticipada: la plaza se mantiene reservada {days} días.",
+  "前払いの銀行振込:枠は{days}日間確保されます。"
+ ],
+ "ratesheet.firm": [
+  "Per date oltre {days} giorni la cancellazione gratuita vale {grace} dalla prenotazione; poi rimborso del {percent}% fino a {normal} prima dell’inizio.",
+  "For dates more than {days} days away, free cancellation applies for {grace} after booking; then a {percent}% refund up to {normal} before the start.",
+  "Para fechas a más de {days} días, la cancelación gratuita vale {grace} desde la reserva; después se reembolsa el {percent}% hasta {normal} antes del inicio.",
+  "{days}日より先の日程では、無料キャンセルは予約から{grace}以内です。その後は開始の{normal}前まで{percent}%を返金します。"
+ ],
+ "ratesheet.firm0": [
+  "Per date oltre {days} giorni la cancellazione gratuita vale {grace} dalla prenotazione; dopo non c’è rimborso.",
+  "For dates more than {days} days away, free cancellation applies for {grace} after booking; after that there is no refund.",
+  "Para fechas a más de {days} días, la cancelación gratuita vale {grace} desde la reserva; después no hay reembolso.",
+  "{days}日より先の日程では、無料キャンセルは予約から{grace}以内です。その後は返金できません。"
+ ],
+ "ratesheet.firmMore": [
+  "Per date oltre {days} giorni la cancellazione gratuita vale {grace} dalla prenotazione; poi il rimborso scende come indicato sopra.",
+  "For dates more than {days} days away, free cancellation applies for {grace} after booking; then the refund decreases as shown above.",
+  "Para fechas a más de {days} días, la cancelación gratuita vale {grace} desde la reserva; después el reembolso baja como se indica arriba.",
+  "{days}日より先の日程では、無料キャンセルは予約から{grace}以内です。その後は上記のとおり返金額が下がります。"
+ ],
+ "ratesheet.periods": [
+  "In alcuni periodi dell’anno (fiere, eventi) valgono condizioni di annullo particolari: te le indico prima di confermare.",
+  "In some periods of the year (fairs, events) special cancellation terms apply: I will tell you before you confirm.",
+  "En algunos periodos del año (ferias, eventos) se aplican condiciones de cancelación especiales: te las indico antes de confirmar.",
+  "年間の一部の期間(見本市やイベントなど)には特別なキャンセル条件があります。確定前にお知らせします。"
+ ],
+ "ratesheet.ctaTitle": [
+  "Prenota in autonomia",
+  "Book on your own",
+  "Reserva por tu cuenta",
+  "オンラインで予約"
+ ],
+ "ratesheet.cta": [
+  "Richiedi l’accesso partner (gratuito): dopo l’approvazione, nella tua area riservata trovi la tariffa agenzia, le date libere, la prenotazione o l’opzione in pochi clic, le fatture e i voucher per i tuoi clienti.",
+  "Request partner access (free of charge): once approved, in your private area you will find the agency rate, available dates, booking or option in a few clicks, invoices and vouchers for your clients.",
+  "Solicita el acceso de colaborador (gratuito): una vez aprobado, en tu área reservada encontrarás la tarifa para agencias, las fechas libres, la reserva u opción en pocos clics, las facturas y los vouchers para tus clientes.",
+  "パートナーアクセスを申請してください(無料)。承認後は専用ページで、旅行会社向け料金、空き日程、数クリックでの予約・仮押さえ、請求書、お客様向けバウチャーをご利用いただけます。"
+ ],
+ "ratesheet.earpiecesExt": [
+  "Auricolari oltre {n} persone: non compresi (noleggio esterno a cura dell’agenzia); su richiesta li gestisco io.",
+  "Earpieces for groups above {n} people: not included (external rental arranged by the agency); on request I can provide them.",
+  "Auriculares para grupos de más de {n} personas: no incluidos (alquiler externo a cargo de la agencia); si lo prefieres, me ocupo yo.",
+  "{n}名を超えるグループのイヤホン:料金に含まれません(旅行会社が外部で手配)。ご希望があれば私が手配します。"
  ]
 }

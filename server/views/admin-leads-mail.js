@@ -29,7 +29,7 @@ export function composePage(ctx, { lead, recipients, pick, template, lang, compo
     <label class="field"><span class="label">Modello</span><select name="t" data-autosubmit>${TEMPLATE_KEYS.map((k) => html`<option value="${k}" ${sel(template === k)}>${TEMPLATE_LABEL[k]}</option>`)}</select></label>
     <label class="field"><span class="label">Lingua</span><select name="l" data-autosubmit>${LANGS.map((x) => html`<option value="${x}" ${sel(lang === x)}>${LANG_META[x].name}</option>`)}</select></label>
   </div>
-  <p class="small muted">${TEMPLATE_HINT[template]} Cambiando modello o lingua il testo si rifà da capo. <noscript><button class="btn btn-sm btn-outline" type="submit">Aggiorna il testo</button></noscript></p>
+  <p class="small muted">${TEMPLATE_HINT[template]} Cambiando modello o lingua il testo si rifà da capo. Vuoi allegare il listino? <a href="/admin/rates/listino.pdf?lang=${lang}" download="listino-agenzie-${lang}.pdf">Scarica il PDF delle tariffe partner</a> (si allega dal tuo programma di posta: da qui l’email parte senza allegati). <noscript><button class="btn btn-sm btn-outline" type="submit">Aggiorna il testo</button></noscript></p>
 </form>
 <form class="card pad form" method="post" action="/admin/leads/${lead.id}/mail">
   <input type="hidden" name="contactId" value="${r.contactId ?? ''}"><input type="hidden" name="to" value="${r.email}"><input type="hidden" name="template" value="${template}"><input type="hidden" name="lang" value="${lang}">

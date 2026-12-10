@@ -1,7 +1,9 @@
 // Tariffe a ore modificabili dal pannello (Sito › Tariffe a ore).
 import express from 'express';
 import { parseRatesForm } from '../rates.js';
-import { send } from '../http.js';
+import { send, sendPdf } from '../http.js';
+import { normLang } from '../langs.js';
+import { renderRateSheetPdf } from '../rateSheet.js';
 import { ratesPage } from '../views/admin-rates.js';
 
 const FLASH = { saved: 'Tariffe salvate: valgono per le nuove prenotazioni.', reset: 'Tariffe riportate alle cifre iniziali.' };
@@ -12,6 +14,12 @@ export function adminRatesRouter(app) {
   const ctxOf = (req) => ({ app, req });
 
   r.get('/rates', (req, res) => send(res, ratesPage(ctxOf(req), { rates: app.rates.get(), custom: app.rates.isCustom(), flash: FLASH[String(req.query.ok ?? '')] ?? '' })));
+
+  // il listino da allegare alle email per le agenzie: sempre con le tariffe e le condizioni in vigore
+  r.get('/rates/listino.pdf', async (req, res) => {
+    const lang = normLang(String(req.query.lang ?? 'it'));
+    sendPdf(res, await renderRateSheetPdf(app, lang), `listino-agenzie-${lang}.pdf`);
+  });
 
   r.post('/rates', form, (req, res) => {
     const result = parseRatesForm(req.body, app.rates.get());

@@ -1,0 +1,102 @@
+// Listino per le agenzie in PDF: solo la guida turistica, le tariffe e le condizioni in vigore, una pagina, quattro lingue; scaricabile dal pannello.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createApp } from '../server/app.js';
+import { createConfig, ROOT } from '../server/config.js';
+import { openDb } from '../server/db.js';
+import { renderRateSheetPdf } from '../server/rateSheet.js';
+import { HAS_PDFTOTEXT, isPdf, makeApp, pdfPages, pdfText } from './helpers.js';
+
+process.env.GUIDA_QUIET = '1';
+const tmp = path.join(ROOT, 'data', 'test-rate-sheet-' + crypto.randomBytes(3).toString('hex'));
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+// pdftotext separa le lettere dei titoletti spaziati: si confronta senza spazi e senza maiuscole
+const squash = (x) => x.replace(/\s+/g, '').toLowerCase();
+const has = (text, ...needles) => needles.forEach((n) => assert.ok(squash(text).includes(squash(n)), `nel PDF manca «${n}»\n${text}`));
+const hasNot = (text, ...needles) => needles.forEach((n) => assert.ok(!squash(text).includes(squash(n)), `nel PDF non dovrebbe esserci «${n}»`));
+const needText = { skip: HAS_PDFTOTEXT ? false : 'pdftotext (poppler) non installato: i controlli sul testo dei PDF vengono saltati' };
+
+const appWith = (over = {}) => makeApp({ baseUrl: 'https://www.example.com', site: { email: 'info@example.com', phone: '+39 333 1234567' }, ...over });
+
+test('listino agenzie: una pagina in ogni lingua, solo la guida turistica con le tariffe agenzia in vigore', needText, async () => {
+  const app = appWith();
+  const rates = app.rates.get().services.guide.b2b;
+  for (const lang of ['it', 'en', 'es', 'ja']) {
+    const pdf = await renderRateSheetPdf(app, lang);
+    assert.ok(isPdf(pdf), lang);
+    assert.equal(pdfPages(pdf), 1, `${lang}: deve stare in una pagina`);
+    const text = pdfText(pdf);
+    has(text, `https://www.example.com/${lang}/b2b/register`, 'info@example.com');
+    for (const cents of [...rates.prices, rates.extra]) has(text, String(cents / 100));
+    hasNot(text, 'Meet & greet');
+  }
+  const it = pdfText(await renderRateSheetPdf(app, 'it'));
+  has(it, 'Listino agenzie', 'Tariffe partner', 'Guida privata', '2 ore', 'Mezza giornata', '4 ore', 'Giornata intera', '8 ore', 'Ogni ora in più', 'Supplementi', 'Festivi:', 'domeniche', 'Pasquetta', '+20%', 'Superfestivi:', 'Pasqua', '+50%', 'Notturno, dalle 20:00 alle 07:00', '+30%', 'Cancellazione gratuita fino a 3 giorni prima', 'Fattura con pagamento a 30 giorni', 'Bonifico anticipato', 'Prenota in autonomia');
+  hasNot(it, 'Assistente', 'Tour leader', 'Meet', 'Durata minima');
+  has(pdfText(await renderRateSheetPdf(app, 'en')), 'Agency rates', 'Partner rates', 'Half day', 'Each extra hour', 'Free cancellation up to 3 days before');
+  // una lingua che non c'è: italiano
+  has(pdfText(await renderRateSheetPdf(app, 'xx')), 'Tariffe partner');
+});
+
+test('listino agenzie: segue le tariffe, i supplementi e le condizioni salvati', needText, async () => {
+  const app = appWith({ policy: { b2bFreeCancelHours: 24, b2bMinNoticeHours: 48 }, invoice: { vatBp: 2200, contributionPercent: 4, b2bDueDays: 15, transferDays: 3 }, options: { firmEnabled: true } });
+  const r = structuredClone(app.rates.get());
+  r.services.guide.b2b.prices = [21000, 39000, 61000];
+  r.services.guide.b2b.extra = 8500;
+  r.surcharges.festivoPct = 25;
+  r.surcharges.earpiecesManaged = true;
+  r.surcharges.earpieceCents = 500;
+  r.surcharges.earpieceFromPax = 8;
+  app.rates.save(r);
+  const text = pdfText(await renderRateSheetPdf(app, 'it'));
+  has(text, '210 €', '390 €', '610 €', '85 €', '+25%', 'Auricolari (obbligatori): 5 € a persona, da 8 persone', 'Cancellazione gratuita fino a 24 ore prima', 'Si prenota fino a 2 giorni prima', 'Fattura con pagamento a 15 giorni', 'Bonifico anticipato: il posto resta trattenuto 3 giorni', 'Tariffe per le agenzie IVA esclusa', 'rivalsa INPS del 4%');
+  hasNot(text, 'Operazione senza IVA');
+  // data lontana: la cancellazione gratuita dura poco (regola attiva)
+  has(text, 'Per date oltre 21 giorni la cancellazione gratuita vale 2 giorni dalla prenotazione', 'rimborso del 50% fino a 24 ore prima');
+  assert.equal(pdfPages(await renderRateSheetPdf(app, 'it')), 1);
+});
+
+test('listino agenzie: senza opzioni né pagamento con carta, quelle frasi non compaiono', needText, async () => {
+  const app = appWith({ options: { enabled: false, firmEnabled: false }, demoPayments: false });
+  const text = pdfText(await renderRateSheetPdf(app, 'it'));
+  hasNot(text, 'opzionare la data', 'Carta di credito online');
+  has(text, 'Fattura con pagamento a 30 giorni');
+  assert.equal(pdfPages(await renderRateSheetPdf(app, 'it')), 1);
+});
+
+// ───── dal pannello ─────
+async function start() {
+  const cfg = createConfig({ __skipDotEnv: true, dataDir: path.join(tmp, crypto.randomBytes(3).toString('hex')), adminPassword: 'segreto-admin', baseUrl: 'http://localhost', demoPayments: true, mail: { notifyTo: 'guida@example.com' } });
+  const { app, server } = createApp({ cfg, db: openDb(':memory:') });
+  const http = await new Promise((resolve) => { const s = server.listen(0, () => resolve(s)); });
+  const base = `http://127.0.0.1:${http.address().port}`;
+  const login = await fetch(base + '/admin/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'password=segreto-admin' });
+  const cookie = login.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  return { base, cookie, close: () => { app.close(); http.close(); fs.rmSync(cfg.dataDir, { recursive: true, force: true }); } };
+}
+
+test('Tariffe: il listino si scarica dal pannello (solo da loggati), nella lingua scelta', async () => {
+  const s = await start();
+  try {
+    assert.equal((await fetch(s.base + '/admin/rates/listino.pdf', { redirect: 'manual' })).status, 302, 'senza accesso si va al login');
+    const res = await fetch(s.base + '/admin/rates/listino.pdf?lang=en', { headers: { cookie: s.cookie } });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'application/pdf');
+    assert.match(res.headers.get('content-disposition'), /listino-agenzie-en\.pdf/);
+    const buf = Buffer.from(await res.arrayBuffer());
+    assert.ok(isPdf(buf));
+    assert.equal(pdfPages(buf), 1);
+    const fallback = await fetch(s.base + '/admin/rates/listino.pdf?lang=zz', { headers: { cookie: s.cookie } });
+    assert.match(fallback.headers.get('content-disposition'), /listino-agenzie-it\.pdf/);
+
+    const page = await (await fetch(s.base + '/admin/rates', { headers: { cookie: s.cookie } })).text();
+    assert.match(page, /Listino per le agenzie \(PDF\)/);
+    for (const lang of ['it', 'en', 'es', 'ja']) assert.match(page, new RegExp(`href="/admin/rates/listino\\.pdf\\?lang=${lang}" download="listino-agenzie-${lang}\\.pdf"`));
+  } finally {
+    s.close();
+  }
+});
