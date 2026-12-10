@@ -75,7 +75,7 @@ test('pagine pubbliche, SEO e intestazioni di sicurezza', async () => {
   try {
     const f = s.jar();
     for (const lang of ['it', 'en', 'es']) {
-      for (const p of ['/', '/tours', '/gift', '/b2b', '/b2b/login', '/b2b/register', '/blog', '/about', '/contact', '/privacy', '/terms', '/cookies', ...content.tours.filter((t) => openTo(normalizeRates(null), t, 'b2c')).map((t) => `/tours/${t.slug}`), ...content.postsFor(lang).map((x) => `/blog/${x.slug}`)]) {
+      for (const p of ['/', '/tours', '/gift', '/b2b', '/b2b/login', '/b2b/register', '/blog', '/about', '/faq', '/contact', '/privacy', '/terms', '/cookies', ...content.tours.filter((t) => openTo(normalizeRates(null), t, 'b2c')).map((t) => `/tours/${t.slug}`), ...content.postsFor(lang).map((x) => `/blog/${x.slug}`)]) {
         const res = await f(`/${lang}${p}`);
         assert.equal(res.status, 200, `/${lang}${p}`);
         const html = await res.text();

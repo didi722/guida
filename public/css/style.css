@@ -1379,3 +1379,14 @@ ol.info-list { list-style: decimal; }
   .due-actions .btn, .lead-person-actions .btn { flex: 0 0 auto; }
   .lead-table td.lead-check { padding-bottom: 0; }
 }
+
+/* Blog nella home: un articolo alla volta, gli altri si scorrono verso destra (si intravede il successivo) */
+.post-rail { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; padding: 4px 2px 14px; overscroll-behavior-x: contain; }
+.post-rail > .post-card { flex: 0 0 calc(100% - 64px); scroll-snap-align: start; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+.post-rail > .post-card .card-media { height: 100%; min-height: 220px; }
+.post-rail > .post-card .card-media img, .post-rail > .post-card .card-media svg { height: 100%; width: 100%; object-fit: cover; }
+.post-rail > .post-card .card-body { align-self: center; padding: 24px 28px; }
+@media (max-width: 700px) {
+  .post-rail > .post-card { flex-basis: 86%; grid-template-columns: 1fr; }
+  .post-rail > .post-card .card-media { min-height: 0; height: auto; }
+}

@@ -172,6 +172,7 @@ ${partner
         <li><a href="${u('/gift')}">${t('nav.gift')}</a></li>
         <li><a href="${u('/blog')}">${t('nav.blog')}</a></li>
         <li><a href="${u('/about')}">${t('nav.about')}</a></li>
+        <li><a href="${u('/faq')}">${t('faq.title')}</a></li>
         <li><a href="${u('/contact')}">${t('nav.contact')}</a></li>
         <li><a href="${ctx.acct ? u('/b2b/account') : u('/b2b/login')}">${agencyLabel}</a></li>
         ${ctx.acct ? html`<li>${logoutForm('linklike', t('b2b.logout'))}</li>` : ''}

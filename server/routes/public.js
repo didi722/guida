@@ -25,7 +25,7 @@ import { optionalPhone } from '../countries.js';
 import { bookPage, bookingPage, checkoutPage, slotGonePage } from '../views/booking.js';
 import { hourlyPage } from '../views/hourly.js';
 import { extraHourOptions, hourOptions, openTo } from '../rates.js';
-import { b2bLandingPage, blogPage, contactPage, homePage, minBookableDate, postPage, staticPage, toursPage, tourPage } from '../views/site.js';
+import { b2bLandingPage, blogPage, contactPage, faqPage, homePage, minBookableDate, postPage, staticPage, toursPage, tourPage } from '../views/site.js';
 import { LANGS, LANG_META, normLang, pick } from '../langs.js';
 import { featuredQuotes, feedbackStats } from '../reviews.js';
 import { findReferrer } from '../referral.js';
@@ -99,6 +99,7 @@ export function publicRouter(app) {
   }
 
   // ───── contatti ─────
+  r.get('/faq', (req, res) => send(res, faqPage(res.locals.ctx)));
   r.get('/contact', (req, res) => send(res, contactPage(res.locals.ctx)));
   r.post('/contact', form, async (req, res) => {
     const ctx = res.locals.ctx;
