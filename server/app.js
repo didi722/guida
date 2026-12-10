@@ -87,7 +87,7 @@ export function createApp(overrides = {}) {
   );
   server.get('/sitemap.xml', (req, res) => {
     if (cfg.site.hideFromSearch) return res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>'); // sito nascosto ai motori di ricerca: nessuna pagina da indicizzare
-    const all = ['/', '/tours', '/book', '/gift', '/programs', '/b2b', '/blog', '/about', '/contact', '/privacy', '/terms', '/cookies', ...content.tours.filter((x) => openTo(app.rates.get(), x, 'b2c')).map((x) => `/tours/${x.slug}`), '/hourly'].map((p) => ({ p, langs: LANGS }));
+    const all = ['/', '/tours', '/book', '/gift', '/programs', '/b2b', '/blog', '/about', '/faq', '/contact', '/privacy', '/terms', '/cookies', ...content.tours.filter((x) => openTo(app.rates.get(), x, 'b2c')).map((x) => `/tours/${x.slug}`), '/hourly'].map((p) => ({ p, langs: LANGS }));
     // un articolo compare solo nelle lingue in cui è tradotto
     const posts = content.posts.map((post) => ({ p: `/blog/${post.slug}`, langs: LANGS.filter((l) => post.i18n[l]) }));
     const url = (lang, p) => `${cfg.baseUrl}/${lang}${p === '/' ? '/' : p}`;

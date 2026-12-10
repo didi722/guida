@@ -35,13 +35,21 @@ function featured(app, comment, name, i) {
   setFeatured(app.db, app.db.prepare('SELECT id FROM feedback WHERE booking_id = ?').get(b.id).id, true);
 }
 
-test('home: tolte la fascia «Guida abilitata…» e la sezione «Come funziona», resta «Perché»; senza commenti la sezione non compare', async () => {
+test('home: tolte la fascia «Guida abilitata…» e la sezione «Come funziona», niente «Perché», buoni regalo e FAQ (c’è la pagina /faq); senza commenti la sezione non compare', async () => {
   const s = await start();
   try {
     const h = await s.get('/it/');
     assert.doesNotMatch(h, /class="trust|Guida abilitata|Pagamento sicuro|Cancellazione fino a/);
     assert.doesNotMatch(h, /<h2>Come funziona<\/h2>|class="steps"/);
-    assert.match(h, /class="why-item/, 'la sezione «Perché» c’è ancora');
+    assert.doesNotMatch(h, /class="why-item/, 'la sezione «Un altro modo di guardare Venezia» non è più nella home');
+    assert.doesNotMatch(h, /faq-item|band-soft|Un altro modo di guardare Venezia/, 'niente FAQ né buoni regalo nella home');
+    assert.doesNotMatch(h, /<h2>Domande frequenti/);
+    const faq = await s.get('/it/faq');
+    assert.match(faq, /<h1>Domande frequenti<\/h1>/);
+    assert.ok((faq.match(/class="faq-item/g) ?? []).length >= 6, 'la pagina FAQ ha le domande');
+    assert.match(h, /href="\/it\/faq"/, 'il collegamento è nel piè di pagina');
+    assert.ok((h.match(/class="card post-card/g) ?? []).length <= 6);
+    if (h.includes('post-rail')) assert.match(h, /<div class="post-rail"/, 'il blog è una fila che scorre');
     assert.doesNotMatch(h, /data-reviews/, 'senza recensioni la sezione non compare');
   } finally {
     s.close();

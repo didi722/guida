@@ -5,7 +5,6 @@ import { fmtDate, nowRome } from '../time.js';
 import { CHILD_PERCENT, adultsOnly } from '../party.js';
 import { page, icon } from './layout.js';
 import { partyField } from './fields.js';
-import { giftBand } from './gift.js';
 import { hoursLabel } from './components.js';
 import { DEFAULT_MEETING } from '../choices.js';
 import { invitePercentFor } from '../invites.js';
@@ -38,7 +37,7 @@ export function homePage(ctx, { quotes = [], reviewStats = null } = {}) {
   const { content, cfg } = app;
   const rates = app.rates.get();
   const channel = ctx.acct?.status === 'approved' ? 'b2b' : 'b2c';
-  const posts = content.postsFor(lang).slice(0, 3);
+  const posts = content.postsFor(lang).slice(0, 6);
 
   // le due categorie: guida privata (a ore) e tour di gruppo a posti liberi
   const shown = content.tours.filter((x) => openTo(rates, x, channel));
@@ -94,24 +93,12 @@ ${privateCover || groupCover ? html`<section class="section tight choose">
   </div>
 </section>` : ''}
 
-<section class="section section-alt">
-  <div class="wrap">
-    ${sectionHead(t('why.title'), t('why.lead'))}
-    <div class="grid grid-3 why">
-      ${[1, 2, 3].map((n) => html`<div class="why-item reveal"><span class="why-n" aria-hidden="true">${n}</span><h3>${t(`why.${n}.t`)}</h3><p>${t(`why.${n}.p`)}</p></div>`)}
-    </div>
-    <p class="center reveal"><a class="btn btn-outline" href="${u('/about')}">${t('why.cta')}</a></p>
-  </div>
-</section>
-
 ${quotes.length ? html`<section class="section reviews-band">
   <div class="wrap">
     ${sectionHead(t('reviews.title'))}
     ${reviewsCarousel(ctx, { quotes, stats: reviewStats, readUrl: cfg.reviews.readUrl })}
   </div>
 </section>` : ''}
-
-${giftBand(ctx)}
 
 <section class="band band-dark">
   <div class="wrap band-grid">
@@ -131,17 +118,10 @@ ${posts.length
   ? html`<section class="section">
   <div class="wrap">
     ${sectionHead(t('home.blogTitle'), t('home.blogLead'), html`<a class="btn btn-outline" href="${u('/blog')}">${t('home.allPosts')}</a>`)}
-    <div class="grid grid-3">${posts.map((p) => postCard(ctx, p))}</div>
+    <div class="post-rail" role="region" aria-label="${t('home.blogTitle')}" tabindex="0">${posts.map((p) => postCard(ctx, p))}</div>
   </div>
 </section>`
   : ''}
-
-<section class="section section-alt">
-  <div class="wrap narrow">
-    ${sectionHead(t('faq.title'))}
-    <div class="faq">${faqItems(ctx, ['how', 'cancel', 'pay', 'meet', 'rain', 'access'])}</div>
-  </div>
-</section>
 
 <section class="band band-gold">
   <div class="wrap center reveal">
@@ -332,6 +312,21 @@ export function staticPage(ctx, name, pg, vars, { activeNav = '' } = {}) {
   ${name === 'about' ? html`<p class="btn-row"><a class="btn btn-gold" href="/${lang}/tours">${t('about.cta')}</a> <a class="btn btn-outline" href="/${lang}/contact">${t('cta.contact')}</a></p>` : ''}
 </div></section>`;
   return page(ctx, { title: pg.title, description: pg.description, path: `/${lang}/${name}`, body, activeNav, noindex: false });
+}
+
+// ───────────────────────── Domande frequenti ─────────────────────────
+export function faqPage(ctx) {
+  const { t, lang } = ctx;
+  const body = html`
+<section class="page-head"><div class="wrap narrow">
+  ${breadcrumbs(ctx, [[t('nav.home'), `/${lang}/`], [t('faq.title')]])}
+  <h1>${t('faq.title')}</h1>
+</div></section>
+<section class="section tight"><div class="wrap narrow">
+  <div class="faq">${faqItems(ctx, ['how', 'cancel', 'pay', 'meet', 'rain', 'access'])}</div>
+  <p class="btn-row"><a class="btn btn-gold" href="${ctx.u('/tours')}">${t('cta.book')}</a> <a class="btn btn-outline" href="${ctx.u('/contact')}">${t('cta.contact')}</a></p>
+</div></section>`;
+  return page(ctx, { title: t('faq.title'), path: `/${lang}/faq`, body, noindex: false });
 }
 
 // ───────────────────────── Contatti ─────────────────────────
