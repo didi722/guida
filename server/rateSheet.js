@@ -1,7 +1,7 @@
 // Listino PDF per le agenzie: le tariffe partner standard della guida turistica (senza sconti dedicati), i supplementi, le condizioni di annullo e di pagamento.
 // Una pagina, con lo stile del sito. Le cifre sono quelle in vigore (Sito › Tariffe a ore e Impostazioni), quindi il PDF si rifà ogni volta aggiornato.
 import { parseDayList, rateRows } from './rates.js';
-import { PAGE, CW, COLORS, createDoc, ensure, finishDoc, fold, sectionTitle, title } from './pdf.js';
+import { PAGE, CW, COLORS, createDoc, ensure, finishDoc, fold, sectionTitle } from './pdf.js';
 import { makeT } from './i18n.js';
 import { localeOf, normLang } from './langs.js';
 import { accountTiers } from './policy.js';
@@ -69,7 +69,14 @@ function compose(app, lang, { pad = 0, compact = false, tight = false } = {}) {
     doc.y += 4 * k;
   };
 
-  title(doc, t('ratesheet.eyebrow'), t('ratesheet.title'), t('ratesheet.subtitle', { date: fmtDate(nowRome().date, lang, 'short') }));
+  // intestazione del foglio, con più aria di quella degli altri PDF: occhiello, titolo e sottotitolo ben staccati
+  doc.y += 6 * k;
+  doc.font('R').fontSize(9).fillColor(C.bronze).text(fold(t('ratesheet.eyebrow').toUpperCase()), PAGE.m, doc.y, { width: CW, characterSpacing: 1.6 });
+  doc.y += 10 * k;
+  doc.font('B').fontSize(26).fillColor(C.ink).text(fold(t('ratesheet.title')), PAGE.m, doc.y, { width: CW, lineGap: 2 });
+  doc.y += 8 * k;
+  doc.font('L').fontSize(12.5).fillColor(C.muted).text(fold(t('ratesheet.subtitle', { date: fmtDate(nowRome().date, lang, 'short') })), PAGE.m, doc.y, { width: CW });
+  doc.y += 12 * k;
 
   // ───── tariffe (solo la guida turistica) ─────
   const guide = rateRows(rates, 'guide', 'b2b', 0);
