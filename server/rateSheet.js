@@ -4,7 +4,6 @@ import { parseDayList, rateRows } from './rates.js';
 import { PAGE, CW, COLORS, createDoc, ensure, finishDoc, fold, sectionTitle, title } from './pdf.js';
 import { makeT } from './i18n.js';
 import { localeOf, normLang } from './langs.js';
-import { onlinePaymentsOpen } from './opening.js';
 import { accountTiers } from './policy.js';
 import { isSimplePolicy, tierSentencesHours } from './policyText.js';
 import { fmtDate, nowRome } from './time.js';
@@ -132,13 +131,13 @@ function compose(app, lang, { pad = 0, compact = false, tight = false } = {}) {
   section(t('ratesheet.terms'));
   const pay = [];
   if (cfg.invoice?.b2bDueDays != null) pay.push(t('ratesheet.payInvoice', { days: cfg.invoice.b2bDueDays }));
-  if (onlinePaymentsOpen(app)) pay.push(t('ratesheet.payCard'));
   const transferDays = Number(cfg.invoice?.transferDays);
   if (transferDays >= 1) pay.push(t('ratesheet.payTransfer', { days: transferDays }));
+  pay.push(t('ratesheet.payCard')); // ultima frase, sempre
   const terms = [
+    ...(cfg.options?.enabled ? [[t('ratesheet.option'), t('ratesheet.optionText')]] : []),
     [t('ratesheet.cancel'), cancellationText(app, t).join(' ')],
     [t('ratesheet.notice'), t('ratesheet.noticeText', { when: fmtHours(t, cfg.policy.b2bMinNoticeHours) })],
-    ...(cfg.options?.enabled ? [[t('ratesheet.option'), t('ratesheet.optionText')]] : []),
     [t('ratesheet.payment'), pay.join(' ')],
   ].filter(([, v]) => v);
   const labelW = 90;

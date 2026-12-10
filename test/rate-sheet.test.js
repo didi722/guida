@@ -38,6 +38,7 @@ test('listino agenzie: una pagina in ogni lingua, solo la guida turistica con le
   const it = pdfText(await renderRateSheetPdf(app, 'it'));
   has(it, 'Listino agenzie', 'Tariffe partner', 'Guida privata', '2 ore', 'Mezza giornata', '4 ore', 'Giornata intera', '8 ore', 'Ogni ora in più', 'Supplementi', 'Festivi:', 'domeniche', 'Pasquetta', '+20%', 'Superfestivi:', 'Pasqua', '+50%', 'Notturno, dalle 20:00 alle 07:00', '+30%', 'Cancellazione gratuita fino a 3 giorni prima', 'Fattura con pagamento a 30 giorni', 'Bonifico anticipato', 'Prenota in autonomia');
   hasNot(it, 'Assistente', 'Tour leader', 'Meet', 'Durata minima', 'Non comprendono', 'ingressi', 'forfettario');
+  assert.ok(squash(it).indexOf('opzione') < squash(it).indexOf('annullo'), 'Opzione è il primo punto delle condizioni');
   has(it, 'Tariffe per l’intero gruppo, fino a 25 persone.', 'Operazione senza IVA.');
   has(pdfText(await renderRateSheetPdf(app, 'en')), 'Agency rates', 'Partner rates', 'Half day', 'Each extra hour', 'Free cancellation up to 3 days before');
   // una lingua che non c'è: italiano
@@ -62,10 +63,12 @@ test('listino agenzie: segue le tariffe, i supplementi e le condizioni salvati',
   assert.equal(pdfPages(await renderRateSheetPdf(app, 'it')), 1);
 });
 
-test('listino agenzie: senza opzioni né pagamento con carta, quelle frasi non compaiono', needText, async () => {
+test('listino agenzie: senza opzioni quella voce non compare; la carta è sempre l’ultima frase del pagamento', needText, async () => {
   const app = appWith({ options: { enabled: false, firmEnabled: false }, demoPayments: false });
   const text = pdfText(await renderRateSheetPdf(app, 'it'));
-  hasNot(text, 'opzionare la data', 'Carta di credito online');
+  hasNot(text, 'opzionare la data');
+  has(text, 'In alternativa, carta di credito.');
+  assert.ok(squash(text).indexOf(squash('Bonifico anticipato')) < squash(text).indexOf(squash('In alternativa, carta')), 'la carta è l’ultima frase');
   has(text, 'Fattura con pagamento a 30 giorni');
   assert.equal(pdfPages(await renderRateSheetPdf(app, 'it')), 1);
 });
