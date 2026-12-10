@@ -8,6 +8,7 @@ import { createApp } from '../server/app.js';
 import { createConfig, ROOT } from '../server/config.js';
 import { openDb } from '../server/db.js';
 import { renderRateSheetPdf } from '../server/rateSheet.js';
+import { spawnSync } from 'node:child_process';
 import { HAS_PDFTOTEXT, isPdf, makeApp, pdfPages, pdfText } from './helpers.js';
 
 process.env.GUIDA_QUIET = '1';
@@ -36,7 +37,8 @@ test('listino agenzie: una pagina in ogni lingua, solo la guida turistica con le
   }
   const it = pdfText(await renderRateSheetPdf(app, 'it'));
   has(it, 'Listino agenzie', 'Tariffe partner', 'Guida privata', '2 ore', 'Mezza giornata', '4 ore', 'Giornata intera', '8 ore', 'Ogni ora in più', 'Supplementi', 'Festivi:', 'domeniche', 'Pasquetta', '+20%', 'Superfestivi:', 'Pasqua', '+50%', 'Notturno, dalle 20:00 alle 07:00', '+30%', 'Cancellazione gratuita fino a 3 giorni prima', 'Fattura con pagamento a 30 giorni', 'Bonifico anticipato', 'Prenota in autonomia');
-  hasNot(it, 'Assistente', 'Tour leader', 'Meet', 'Durata minima');
+  hasNot(it, 'Assistente', 'Tour leader', 'Meet', 'Durata minima', 'Non comprendono', 'ingressi', 'forfettario');
+  has(it, 'Tariffe per l’intero gruppo, fino a 25 persone.', 'Operazione senza IVA.');
   has(pdfText(await renderRateSheetPdf(app, 'en')), 'Agency rates', 'Partner rates', 'Half day', 'Each extra hour', 'Free cancellation up to 3 days before');
   // una lingua che non c'è: italiano
   has(pdfText(await renderRateSheetPdf(app, 'xx')), 'Tariffe partner');
@@ -66,6 +68,28 @@ test('listino agenzie: senza opzioni né pagamento con carta, quelle frasi non c
   hasNot(text, 'opzionare la data', 'Carta di credito online');
   has(text, 'Fattura con pagamento a 30 giorni');
   assert.equal(pdfPages(await renderRateSheetPdf(app, 'it')), 1);
+});
+
+
+/** Le parole del PDF con le coordinate (pdftotext -bbox): serve a vedere dove arriva il testo sul foglio. */
+function words(pdf) {
+  const r = spawnSync('pdftotext', ['-bbox', '-', '-'], { input: Buffer.from(pdf), encoding: 'utf8' });
+  return [...r.stdout.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)].map((m) => ({ x: +m[1], y: +m[2], x2: +m[3], y2: +m[4], text: m[5] }));
+}
+
+test('listino agenzie: usa tutta l’altezza del foglio, senza toccare il piè di pagina', needText, async () => {
+  const app = appWith();
+  for (const lang of ['it', 'en', 'es', 'ja']) {
+    const w = words(await renderRateSheetPdf(app, lang));
+    const cta = w.find((x) => x.text === 'info@example.com'); // la prima occorrenza è nel riquadro «Prenota in autonomia»; la seconda nel piè di pagina
+    assert.ok(cta, lang);
+    assert.ok(cta.y2 > 700, `${lang}: il listino deve arrivare in basso (ultima riga a ${cta.y2})`);
+    assert.ok(cta.y2 < 770, `${lang}: ma non sul piè di pagina (${cta.y2})`);
+    // nessuna sovrapposizione fra righe diverse dello stesso blocco: i prezzi stanno sotto le etichette dei riquadri
+    const price = w.find((x) => /^(€160|160)$/.test(x.text));
+    const label = w.filter((x) => x.y < price.y && Math.abs(x.x - price.x) < 4 && x.y > 200);
+    for (const l of label) assert.ok(l.y2 <= price.y + 0.5, `${lang}: il prezzo non deve coprire l’etichetta (${l.text})`);
+  }
 });
 
 // ───── dal pannello ─────

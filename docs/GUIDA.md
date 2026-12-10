@@ -272,9 +272,11 @@ Le percentuali dei supplementi si calcolano sul prezzo base (già scontato, per 
 
 **Il listino per le agenzie (PDF).** In cima a **Sito › Tariffe a ore** c'è la scheda **Listino per le agenzie (PDF)**, con un pulsante per lingua (italiano, inglese, spagnolo, giapponese). Il file è **una sola pagina**, con lo stile del sito, da **scaricare e allegare** alle email che mandi alle agenzie. Contiene:
 - le **tariffe partner standard della sola guida turistica** (2 ore, mezza giornata, giornata intera, ora in più): sono le cifre della colonna *Agenzie*, **senza sconti dedicati** a un singolo partner; assistente, tour leader e meet & greet **non compaiono**;
-- le note (tariffa per l'intero gruppo, fino a 25 persone; IVA e, se la usi, rivalsa INPS) e i **supplementi** (festivi con l'elenco dei giorni, superfestivi, notturno, auricolari);
+- una riga di note (tariffa per l'intero gruppo, fino a 25 persone; IVA e, se la usi, rivalsa INPS) e i **supplementi** (festivi con l'elenco dei giorni, superfestivi, notturno, auricolari);
 - le **condizioni**: annullo (la politica predefinita per le agenzie, più la regola delle date lontane se è attiva), preavviso minimo di prenotazione, opzione della data (se attiva), pagamento (fattura a *N* giorni, carta se i pagamenti online sono aperti, bonifico anticipato);
 - il riquadro **Prenota in autonomia** con il collegamento per **richiedere l'accesso partner** (`/<lingua>/b2b/register`, quindi serve che `BASE_URL` sia l'indirizzo pubblico del sito) e il tuo recapito.
+
+L'impaginazione si adatta da sola: lo spazio fra i blocchi si distribuisce in modo che la pagina sia **piena e ariosa** in tutte le lingue (se i testi sono lunghi, come in giapponese, si stringe quanto basta per restare in una pagina). Il collegamento per richiedere l'accesso è un normale link del PDF: **il lettore decide dove aprirlo** (il formato PDF non permette di imporre una nuova scheda; con *Ctrl/Cmd + clic* si apre in una scheda a parte).
 
 Il PDF **si rifà ogni volta** con le cifre e le impostazioni **salvate** in quel momento (tariffe, giorni festivi, politica di annullo, opzioni, fatture): se le cambi, salva e riscarica. Lo stesso scaricamento è raggiungibile dalla pagina *Scrivi* di un contatto del **Commerciale**, accanto al modello dell'email.
 
