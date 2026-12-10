@@ -88,6 +88,7 @@ Il pannello contiene i dati dei clienti e le fatture: oltre alla password puoi c
 | **Cambiare il prezzo** di un tour a prezzo fisso | **Sito › Listino** (tutti insieme) oppure il tour in **Sito › Tour B2C** / **Sito › Tour B2B** |
 | Cambiare le **tariffe a ore** (mezza giornata, giornata, ora extra), i **supplementi** (festivo, notturno, auricolari) o i **giorni festivi** | **Sito › Tariffe a ore** |
 | Offrire alle agenzie **assistente, tour leader o meet & greet** | **Sito › Tariffe a ore** (le cifre) e **Sito › Tour B2B** (i servizi) |
+| Avere un **PDF del listino da mandare alle agenzie** (tariffe partner della guida, supplementi, annullo, pagamenti) | **Sito › Tariffe a ore › Listino per le agenzie (PDF)**, oppure il collegamento nella pagina *Scrivi* del **Commerciale** |
 | **Aggiungere un tour** per i privati o per le agenzie | **Sito › Tour B2C › Nuovo tour B2C** oppure **Sito › Tour B2B › Nuovo tour B2B** |
 | Cambiare orari, durata, capienza, prezzo o testi di un tour | **Sito › Tour B2C** o **Sito › Tour B2B** › tocca il tour |
 | **Nascondere** un tour (pausa, stagione) | **Sito › Tour B2C** o **Tour B2B** › **Nascondi** |
@@ -268,6 +269,14 @@ Le percentuali dei supplementi si calcolano sul prezzo base (già scontato, per 
 | **Assistente**: 2 · 4 · 8 ore · ora extra | — | 80 · 110 · 200 · 32 € |
 | **Tour leader**: 4 · 8 ore · ora extra | — | 140 · 250 · 36 € |
 | **Meet & greet**: 1 ora · ora extra | — | 50 · 30 € |
+
+**Il listino per le agenzie (PDF).** In cima a **Sito › Tariffe a ore** c'è la scheda **Listino per le agenzie (PDF)**, con un pulsante per lingua (italiano, inglese, spagnolo, giapponese). Il file è **una sola pagina**, con lo stile del sito, da **scaricare e allegare** alle email che mandi alle agenzie. Contiene:
+- le **tariffe partner standard della sola guida turistica** (2 ore, mezza giornata, giornata intera, ora in più): sono le cifre della colonna *Agenzie*, **senza sconti dedicati** a un singolo partner; assistente, tour leader e meet & greet **non compaiono**;
+- le note (tariffa per l'intero gruppo, fino a 25 persone; IVA e, se la usi, rivalsa INPS) e i **supplementi** (festivi con l'elenco dei giorni, superfestivi, notturno, auricolari);
+- le **condizioni**: annullo (la politica predefinita per le agenzie, più la regola delle date lontane se è attiva), preavviso minimo di prenotazione, opzione della data (se attiva), pagamento (fattura a *N* giorni, carta se i pagamenti online sono aperti, bonifico anticipato);
+- il riquadro **Prenota in autonomia** con il collegamento per **richiedere l'accesso partner** (`/<lingua>/b2b/register`, quindi serve che `BASE_URL` sia l'indirizzo pubblico del sito) e il tuo recapito.
+
+Il PDF **si rifà ogni volta** con le cifre e le impostazioni **salvate** in quel momento (tariffe, giorni festivi, politica di annullo, opzioni, fatture): se le cambi, salva e riscarica. Lo stesso scaricamento è raggiungibile dalla pagina *Scrivi* di un contatto del **Commerciale**, accanto al modello dell'email.
 
 **Chi vede cosa**
 - Il pubblico vede i **tour B2C**: per i servizi a ore, solo il servizio guida con la colonna *Pubblico*, nella pagina **guida privata** (voce *Guida a ore* del menu) con il calcolatore.

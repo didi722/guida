@@ -363,6 +363,7 @@ test('scrivere a un contatto: testo già pronto nella lingua giusta, modello e l
     const anna = L.mainContact(s.app.db, id);
     const page = await text(await s.admin(mail));
     assert.match(page, /<h2>Scrivi a Lagoon Travel<\/h2>/);
+    assert.match(page, /href="\/admin\/rates\/listino\.pdf\?lang=it" download="listino-agenzie-it\.pdf">Scarica il PDF delle tariffe partner/, 'il listino da allegare è a un clic');
     assert.match(page, /name="subject" required maxlength="200" value="Collaborazione con Lagoon Travel · guida abilitata a Venezia"/);
     assert.match(page, /<textarea[^>]*name="body"[^>]*>Buongiorno Anna,\n\nmi chiamo Davide Tomio/);
     assert.match(page, new RegExp(`<option value="c${anna.id}" selected>Anna Rossi — anna@lagoon\\.it</option><option value="lead" >Indirizzo dell’agenzia — info@lagoon\\.it</option>`));
