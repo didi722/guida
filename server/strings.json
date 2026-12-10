@@ -10300,5 +10300,17 @@
   "Earpieces for groups above {n} people: not included (external rental arranged by the agency); on request I can provide them.",
   "Auriculares para grupos de más de {n} personas: no incluidos (alquiler externo a cargo de la agencia); si lo prefieres, me ocupo yo.",
   "{n}名を超えるグループのイヤホン:料金に含まれません(旅行会社が外部で手配)。ご希望があれば私が手配します。"
+ ],
+ "ratesheet.noteGroup": [
+  "Tariffe per l’intero gruppo, fino a {max} persone.",
+  "Rates for the whole group, up to {max} people.",
+  "Tarifas para todo el grupo, hasta {max} personas.",
+  "料金はグループ全体で、{max}名様までの金額です。"
+ ],
+ "ratesheet.noVat": [
+  "Operazione senza IVA.",
+  "No VAT charged.",
+  "Operación sin IVA.",
+  "VAT(付加価値税)は課税されません。"
  ]
 }
