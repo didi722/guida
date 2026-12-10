@@ -10248,10 +10248,10 @@
   "承認された旅行会社には、請求書払い({days}日以内)をご利用いただけます。"
  ],
  "ratesheet.payCard": [
-  "Carta di credito online.",
-  "Credit card online.",
-  "Tarjeta de crédito en línea.",
-  "オンラインでのクレジットカード決済。"
+  "In alternativa, carta di credito.",
+  "Alternatively, credit card.",
+  "Como alternativa, tarjeta de crédito.",
+  "その他の方法として、クレジットカードもご利用いただけます。"
  ],
  "ratesheet.payTransfer": [
   "Bonifico anticipato: il posto resta trattenuto {days} giorni.",
