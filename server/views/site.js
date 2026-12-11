@@ -118,7 +118,13 @@ ${posts.length
   ? html`<section class="section">
   <div class="wrap">
     ${sectionHead(t('home.blogTitle'), t('home.blogLead'), html`<a class="btn btn-outline" href="${u('/blog')}">${t('home.allPosts')}</a>`)}
-    <div class="post-rail" role="region" aria-label="${t('home.blogTitle')}" tabindex="0">${posts.map((p) => postCard(ctx, p))}</div>
+    <div class="post-rail-wrap" data-post-rail>
+      <div class="post-rail" data-post-track role="region" aria-roledescription="carousel" aria-label="${t('home.blogTitle')}">${posts.map((p) => postCard(ctx, p))}</div>
+      <div class="rv-nav" data-post-nav hidden>
+        <button type="button" class="rv-btn" data-post="prev" aria-label="${t('blog.prev')}" disabled>‹</button>
+        <button type="button" class="rv-btn" data-post="next" aria-label="${t('blog.next')}">›</button>
+      </div>
+    </div>
   </div>
 </section>`
   : ''}
@@ -141,7 +147,7 @@ ${posts.length
     sameAs: [cfg.site.instagram, 'https://davidetomio.it'].filter(Boolean),
     areaServed: 'Venezia',
   };
-  return page(ctx, { path: `/${lang}/`, body, ld, bodyClass: 'home', scripts: raw(`<script src="/js/reviews.js?v=${app.assetVersion}" defer></script>`) });
+  return page(ctx, { path: `/${lang}/`, body, ld, bodyClass: 'home', scripts: raw(`<script src="/js/reviews.js?v=${app.assetVersion}" defer></script><script src="/js/post-rail.js?v=${app.assetVersion}" defer></script>`) });
 }
 
 // ───────────────────────── Tour ─────────────────────────

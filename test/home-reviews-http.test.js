@@ -49,7 +49,11 @@ test('home: tolte la fascia «Guida abilitata…» e la sezione «Come funziona�
     assert.ok((faq.match(/class="faq-item/g) ?? []).length >= 6, 'la pagina FAQ ha le domande');
     assert.match(h, /href="\/it\/faq"/, 'il collegamento è nel piè di pagina');
     assert.ok((h.match(/class="card post-card/g) ?? []).length <= 6);
-    if (h.includes('post-rail')) assert.match(h, /<div class="post-rail"/, 'il blog è una fila che scorre');
+    if (h.includes('post-rail')) {
+      assert.match(h, /<div class="post-rail"/, 'il blog è una fila che scorre');
+      assert.match(h, /data-post="prev" aria-label="Articolo precedente"[^>]*>.*data-post="next" aria-label="Articolo successivo"/s, 'con le frecce');
+      assert.match(h, /\/js\/post-rail\.js/);
+    }
     assert.doesNotMatch(h, /data-reviews/, 'senza recensioni la sezione non compare');
   } finally {
     s.close();

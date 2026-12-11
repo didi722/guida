@@ -1381,7 +1381,9 @@ ol.info-list { list-style: decimal; }
 }
 
 /* Blog nella home: un articolo alla volta, gli altri si scorrono verso destra (si intravede il successivo) */
-.post-rail { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; padding: 4px 2px 14px; overscroll-behavior-x: contain; }
+.post-rail { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 10px 2px 18px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.post-rail::-webkit-scrollbar { display: none; }
+.post-rail-wrap .rv-nav { margin-top: 10px; }
 .post-rail > .post-card { flex: 0 0 calc(100% - 64px); scroll-snap-align: start; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
 .post-rail > .post-card .card-media { height: 100%; min-height: 220px; }
 .post-rail > .post-card .card-media img, .post-rail > .post-card .card-media svg { height: 100%; width: 100%; object-fit: cover; }
