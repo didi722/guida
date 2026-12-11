@@ -10312,5 +10312,17 @@
   "No VAT charged.",
   "Operación sin IVA.",
   "VAT(付加価値税)は課税されません。"
+ ],
+ "blog.prev": [
+  "Articolo precedente",
+  "Previous article",
+  "Artículo anterior",
+  "前の記事"
+ ],
+ "blog.next": [
+  "Articolo successivo",
+  "Next article",
+  "Artículo siguiente",
+  "次の記事"
  ]
 }
