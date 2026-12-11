@@ -145,7 +145,7 @@ const HEADER_WORDS = {
   amount: ['importo', 'amount', 'ammontare', 'valore', 'movimento'],
   credit: ['avere', 'entrate', 'accrediti', 'accredito', 'credit', 'crediti', 'incassi'],
   debit: ['dare', 'uscite', 'addebiti', 'addebito', 'debit', 'debiti'],
-  text: ['descrizione completa', 'descrizione operazione', 'descrizione', 'causale', 'dettagli', 'dettaglio', 'operazione', 'motivo', 'note', 'description', 'payment reference', 'reference', 'riferimento', 'beneficiario', 'ordinante', 'controparte', 'payee', 'memo', 'testo', 'details', 'narrative', 'remittance'],
+  text: ['descrizione completa', 'descrizione operazione', 'descrizione', 'causale', 'dettagli', 'dettaglio', 'operazione', 'motivo', 'note', 'description', 'payment reference', 'reference', 'riferimento', 'beneficiario', 'ordinante', 'controparte', 'counterparty', 'payee', 'memo', 'testo', 'details', 'narrative', 'remittance'],
 };
 
 /** Quale colonna è questa? (la parola che compare nell'intestazione, in ordine di preferenza) */
@@ -183,6 +183,10 @@ export function readStatement(text) {
     }
   }
 
+  // Qonto & co.: una colonna «Status» dice se il movimento è davvero eseguito (in corso, rifiutato o annullato non contano)
+  const statusCol = headerAt >= 0 ? table[headerAt].findIndex((h) => ['status', 'stato'].includes(fold(h))) : -1;
+  const notDone = (v) => /\b(pending|declined|canceled|cancelled|reversed|failed|in corso|in attesa|rifiutat|annullat|respint|stornat)/i.test(String(v ?? ''));
+
   let columns;
   let from;
   if (map) {
@@ -209,6 +213,10 @@ export function readStatement(text) {
   let skipped = 0;
   for (let i = from; i < table.length; i++) {
     const r = table[i];
+    if (statusCol >= 0 && notDone(r[statusCol])) {
+      skipped++;
+      continue;
+    }
     const date = parseDate(r[map.date]);
     let cents = null;
     if (map.amount != null) cents = parseAmount(r[map.amount]);
