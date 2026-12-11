@@ -56,8 +56,8 @@ const fields = (input) => ({
 });
 
 /**
- * Un invito nuovo, oppure — se per lo stesso indirizzo ce n'è già uno aperto — lo stesso con un collegamento nuovo e una scadenza nuova
- * (il collegamento di prima smette di valere).
+ * Un invito nuovo, oppure — se per lo stesso indirizzo ce n'è già uno aperto — lo stesso: con lo STESSO collegamento se è ancora valido e rileggibile
+ * (scadenza rinnovata), altrimenti con un collegamento nuovo (quello di prima smette di valere).
  * Con `secret` (il segreto del sito) il collegamento si conserva anche cifrato, per poterlo ricopiare dopo (vedi `inviteLinkFor`).
  * @returns {{ invite: object, token: string, reused: boolean }} `token` si vede solo adesso: va messo nell'email
  * @throws {InviteError} email non valida, o esiste già un account con quell'indirizzo
@@ -72,6 +72,13 @@ export function createInvite(db, input, nowMs = Date.now(), secret = '') {
     const expires = new Date(nowMs + INVITE_DAYS * DAY).toISOString();
     const open = db.prepare('SELECT * FROM partner_invites WHERE email = ? AND used_at IS NULL AND cancelled_at IS NULL ORDER BY id DESC').get(email);
     if (open) {
+      // se il collegamento in vigore è ancora valido e si riesce a rileggerlo, resta LO STESSO (la guida può averlo già copiato in una sua email):
+      // si aggiornano i dati e la scadenza ricomincia da oggi. Altrimenti se ne fa uno nuovo e quello di prima smette di valere.
+      const same = stateOf(open, nowMs) === 'open' ? openToken(secret, open.token_enc) : null;
+      if (same && hash(same) === open.token_hash) {
+        db.prepare('UPDATE partner_invites SET expires_at = ?, company = ?, contact_name = ?, lang = ?, note = ? WHERE id = ?').run(expires, f.company, f.contactName, f.lang, f.note, open.id);
+        return { invite: db.prepare('SELECT * FROM partner_invites WHERE id = ?').get(open.id), token: same, reused: true };
+      }
       db.prepare('UPDATE partner_invites SET token_hash = ?, token_enc = ?, expires_at = ?, company = ?, contact_name = ?, lang = ?, note = ?, sent_at = NULL WHERE id = ?').run(hash(token), sealToken(secret, token), expires, f.company, f.contactName, f.lang, f.note, open.id);
       return { invite: db.prepare('SELECT * FROM partner_invites WHERE id = ?').get(open.id), token, reused: true };
     }
@@ -138,4 +145,11 @@ export function renewInvite(db, id, nowMs = Date.now(), secret = '') {
     db.prepare('UPDATE partner_invites SET token_hash = ?, token_enc = ?, expires_at = ?, sent_at = NULL WHERE id = ?').run(hash(token), sealToken(secret, token), new Date(nowMs + INVITE_DAYS * DAY).toISOString(), id);
     return { invite: getInvite(db, id), token };
   });
+}
+
+/** L'invito ancora aperto legato a un contatto del Commerciale, con il collegamento (se si può rileggere): serve a ricopiarlo dalla sua scheda. */
+export function openInviteOfLead(db, cfg, leadId, nowMs = Date.now()) {
+  const invite = db.prepare('SELECT * FROM partner_invites WHERE lead_id = ? AND used_at IS NULL AND cancelled_at IS NULL ORDER BY id DESC LIMIT 1').get(leadId);
+  if (!invite || stateOf(invite, nowMs) !== 'open') return null;
+  return { invite, url: inviteLinkFor(cfg, invite, nowMs) };
 }

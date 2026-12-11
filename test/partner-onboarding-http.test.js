@@ -325,7 +325,7 @@ test('invito: sbagliato, scaduto, annullato, rinviato, già registrata e dati da
       assert.equal((await anon(`/it/b2b/invite/${bad}`, form({ ...REGI }))).status, 404);
     }
 
-    // un invito; con lo stesso indirizzo se ne crea uno nuovo solo quando il primo non è più aperto: finché è aperto si rinnova (il vecchio collegamento smette di valere)
+    // un invito; con lo stesso indirizzo se ne crea uno nuovo solo quando il primo non è più aperto: finché è aperto (e il collegamento si può rileggere) resta lo STESSO collegamento: cambiano i dati e la lingua della pagina
     r = await invite({ company: 'Agenzia A', contactName: 'Anna' });
     assert.equal(r.res.status, 200);
     const first = r.url;
@@ -333,9 +333,10 @@ test('invito: sbagliato, scaduto, annullato, rinviato, già registrata e dati da
     assert.equal(invites().length, 1, 'stesso indirizzo, invito ancora aperto: è lo stesso invito');
     assert.equal(invites()[0].lang, 'es');
     assert.equal(invites()[0].company, 'Agencia A');
-    assert.notEqual(r.url, first);
+    assert.notEqual(r.url, first, 'la lingua della pagina cambia');
     assert.match(r.url, /\/es\/b2b\/invite\//);
-    assert.equal((await anon(at(first))).status, 404, 'il collegamento di prima non vale più');
+    assert.equal(r.url.split('/').pop(), first.split('/').pop(), 'ma il collegamento personale è lo stesso');
+    assert.equal((await anon(at(first))).status, 200, 'e quello già mandato continua a funzionare');
     const second = r.url;
     assert.equal((await anon(at(second))).status, 200);
     assert.match(app.mail.sent.filter((m) => m.to === 'a@x.example').at(-1).subject, /Te invitamos a registrar tu agencia/);
