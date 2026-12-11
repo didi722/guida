@@ -181,3 +181,17 @@ test('abbinamento: numero e importo → sicuro; importo diverso → da controlla
   assert.equal(getInvoice(app.db, i1.id).credited, 1);
   app.cleanup();
 });
+
+test('Qonto: «Export completo» in inglese, movimenti in corso ignorati, controparte nel testo', () => {
+  const csv = `Status,Transaction ID,Operation date (UTC),Operation date (local),Operation date (UTC),Operation date (local),Counterparty name,Payment method,Initiator,Category,Reference,Note,Total amount (incl. VAT),Currency,Total amount (incl. VAT)(local),Currency (local),Total VAT amount,Attachment,custom_label_1,custom_label_2,custom_label_3
+Executed,a1,2027-01-15 09:30:00,2027-01-15 10:30:00,2027-01-16 08:00:00,2027-01-16 09:00:00,Agenzia Rossi Srl,Transfer,,Sales,Fattura 12/2027,,"1,220.00",EUR,1220.00,EUR,0,,,,
+Pending,a2,2027-01-17 09:30:00,2027-01-17 10:30:00,,,Fornitore,Card,,Other,Spesa,,-50.00,EUR,-50.00,EUR,0,,,,
+Executed,a3,2027-01-18 09:30:00,2027-01-18 10:30:00,2027-01-19 08:00:00,2027-01-19 09:00:00,Fornitore,Card,,Other,Spesa,,-20.00,EUR,-20.00,EUR,0,,,,
+`;
+  const r = readStatement(csv);
+  assert.equal(r.problem, undefined);
+  assert.deepEqual(r.rows.map((x) => [x.date, x.cents]), [['2027-01-15', 122000], ['2027-01-18', -2000]]);
+  assert.match(r.rows[0].text, /Fattura 12\/2027/);
+  assert.match(r.rows[0].text, /Agenzia Rossi/);
+  assert.equal(r.skipped, 1);
+});
