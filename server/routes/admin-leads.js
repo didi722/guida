@@ -11,6 +11,7 @@ import {
 } from '../leads.js';
 import { composeEmail, leadEmails, queueEmail, queuedCount, sendSettings } from '../leadMail.js';
 import { addDays, isDate, localToInstant, nowRome } from '../time.js';
+import { openInviteOfLead } from '../partnerInvites.js';
 import { cleanText } from '../util.js';
 import { appointmentPage, leadPage, leadsPage, newLeadPage, todayPage } from '../views/admin-leads.js';
 import { bulkReviewPage, importPage } from '../views/admin-leads-mail.js';
@@ -41,6 +42,7 @@ const FLASH = {
   bulkStatus: (q) => `Stato cambiato per ${q.n} ${Number(q.n) === 1 ? 'contatto' : 'contatti'}.`,
   bulkPriority: (q) => `Priorità cambiata per ${q.n} ${Number(q.n) === 1 ? 'contatto' : 'contatti'}.`,
   bulkDeleted: (q) => `${q.n} ${Number(q.n) === 1 ? 'contatto cancellato' : 'contatti cancellati'}.`,
+  invitelink: 'Collegamento pronto: copialo qui sotto. Non ho mandato nessuna email.',
   registered: (q) => `${q.n} ${Number(q.n) === 1 ? 'agenzia portata' : 'agenzie portate'} tra i contatti.`,
 };
 const ERR = {
@@ -306,7 +308,7 @@ export function adminLeadsRouter(app) {
     const account = accountOf(db, current);
     send(res, leadPage(ctxOf(req), {
       lead: current, contacts: listContacts(db, lead.id), timeline: timeline(db, lead.id), appointments: leadAppointments(db, lead.id), emails: leadEmails(db, lead.id), account,
-      stats: account ? accountStats(db, account.id) : { bookings: 0, lastDate: null }, today: t, sources: sourcesUsed(db), flash: flash(req), error: errorOf(req), listQs: retQs(parseCookies(req.headers.cookie)[LIST_COOKIE]), ...extra,
+      inviteLink: account ? null : openInviteOfLead(db, app.cfg, lead.id), stats: account ? accountStats(db, account.id) : { bookings: 0, lastDate: null }, today: t, sources: sourcesUsed(db), flash: flash(req), error: errorOf(req), listQs: retQs(parseCookies(req.headers.cookie)[LIST_COOKIE]), ...extra,
     }), status);
   };
   r.get('/leads/:id', (req, res, next) => {
@@ -448,6 +450,14 @@ export function adminLeadsRouter(app) {
     const out = await app.leads.invite(lead.id, { contactId: int(req.body.contactId), note: cleanText(req.body.note, 600) });
     if (out.error) return res.redirect(303, `/admin/leads/${lead.id}?err=invite-${out.error}#b2b`);
     detail(req, res, lead, { fresh: { kind: 'invite', url: out.url, sent: out.sent } });
+  });
+  // il collegamento d'invito SENZA mandare l'email: per incollarlo in un messaggio tuo. È lo stesso che partirebbe con «Invia l'invito»
+  r.post('/leads/:id/invite-link', form, async (req, res, next) => {
+    const lead = lead404(req);
+    if (!lead) return next();
+    const out = await app.leads.invite(lead.id, { contactId: int(req.body.contactId), note: cleanText(req.body.note, 600), send: false });
+    if (out.error) return res.redirect(303, `/admin/leads/${lead.id}?err=invite-${out.error}#b2b`);
+    res.redirect(303, `/admin/leads/${lead.id}?ok=invitelink#b2b`);
   });
   r.post('/leads/:id/profile', form, async (req, res, next) => {
     const lead = lead404(req);

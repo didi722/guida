@@ -703,6 +703,50 @@ test('«non ricevere più email»: il collegamento chiede conferma (aprirlo non 
 });
 
 // ───────────── area B2B ─────────────
+test('area B2B: «Copia il link, senza inviare» — nessuna email, il collegamento funziona ed è lo stesso che parte con «Invia l’invito»', async () => {
+  const s = await start();
+  try {
+    const { id } = await addLead(s, { company: 'Lagoon Travel', contact_name: 'Anna Rossi', contact_email: 'anna@lagoon.it' });
+    const contactId = String(L.mainContact(s.app.db, id).id);
+    const before = s.app.mail.sent.length;
+    const copied = await s.admin(`/admin/leads/${id}/invite-link`, form({ contactId, note: 'Come da telefonata' }));
+    assert.match(loc(copied), new RegExp(`/admin/leads/${id}\\?ok=invitelink#b2b$`));
+    assert.equal(s.app.mail.sent.length, before, 'il sito non manda nulla');
+    const page = await text(await s.admin(`/admin/leads/${id}?ok=invitelink`));
+    assert.match(page, /Collegamento pronto: copialo qui sotto\. Non ho mandato nessuna email\./);
+    assert.match(page, /Collegamento d’invito già pronto/);
+    assert.match(page, /finora non ho mandato nulla/);
+    assert.match(page, /data-copy="#invite-link"/);
+    const url = page.match(/id="invite-link" readonly data-select-all value="(http:\/\/localhost\/it\/b2b\/invite\/[\w-]+)"/)[1];
+    assert.match(page, /punta a <strong>localhost<\/strong>/, 'con BASE_URL locale l’avviso c’è');
+    assert.equal(L.getLead(s.app.db, id).status, 'invited');
+    assert.match(await text(await s.admin(`/admin/leads/${id}`)), /Collegamento d’invito creato per anna@lagoon\.it \(da mandare a mano\)/);
+
+    // funziona davvero: l'agenzia apre il collegamento e trova la registrazione già compilata
+    const open = await s.anon(new URL(url).pathname);
+    assert.equal(open.status, 200);
+    const form1 = await text(open);
+    assert.match(form1, /value="Lagoon Travel"/);
+    assert.match(form1, /value="anna@lagoon\.it"/);
+
+    // copiarlo di nuovo, o mandare l'invito dopo, non lo cambia
+    await s.admin(`/admin/leads/${id}/invite-link`, form({ contactId }));
+    assert.match(await text(await s.admin(`/admin/leads/${id}`)), new RegExp(`value="${url.replace(/[.\/]/g, '\\$&')}"`));
+    const sentRes = await s.admin(`/admin/leads/${id}/invite`, form({ contactId, note: 'Come da telefonata' }));
+    assert.equal(sentRes.status, 200);
+    assert.equal(sentTo(s, 'anna@lagoon.it')[0].text.includes(url), true, 'l’email contiene proprio il collegamento copiato');
+    assert.equal((await s.anon(new URL(url).pathname)).status, 200, 'e il collegamento copiato vale ancora');
+    assert.match(await text(await s.admin(`/admin/leads/${id}`)), /l’email è già partita il/);
+
+    // senza indirizzo, o se non vuole email, il pulsante non crea nulla
+    const bare = await addLead(s, { company: 'Senza Mail', email: '' });
+    assert.match(loc(await s.admin(`/admin/leads/${bare.id}/invite-link`, form({}))), /err=invite-email#b2b$/);
+    assert.equal((await s.anon('/it/b2b/invite/inventato-inventato-inventato')).status === 200, false, 'un collegamento inventato non apre la registrazione');
+  } finally {
+    s.close();
+  }
+});
+
 test('area B2B: invito dal contatto → l’agenzia si registra → diventa cliente; profilo creato subito → sceglie la password; scheda del partner con il collegamento', async () => {
   const s = await start();
   try {

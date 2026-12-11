@@ -227,7 +227,7 @@ const EMAIL_STATE = { queued: ['chip-warn', 'In coda'], sent: ['chip-ok', 'Invia
 /**
  * @param {object} o lead, contacts, timeline, appointments, emails, account, stats, today, sources, flash, error, fresh ({ kind: 'invite'|'profile', url, sent })
  */
-export function leadPage(ctx, { lead: l, contacts, timeline, appointments, emails, account, stats, today, sources = [], flash = '', error = '', fresh = null, values = null, listQs = '' }) {
+export function leadPage(ctx, { lead: l, contacts, timeline, appointments, emails, account, stats, today, sources = [], flash = '', error = '', fresh = null, values = null, listQs = '', inviteLink = null }) {
   const canMail = l.email_ok && (l.email || contacts.some((c) => c.email));
   const planned = appointments.filter((a) => a.status === 'planned');
   const past = appointments.filter((a) => a.status !== 'planned');
@@ -299,11 +299,17 @@ ${fresh ? html`<div class="notice ${fresh.sent ? 'notice-ok' : 'notice-err'}" ro
         ? html`<p><span class="chip ${account.status === 'approved' ? 'chip-ok' : account.status === 'pending' ? 'chip-warn' : 'chip-err'}">${{ approved: 'Approvato', pending: 'Da approvare', rejected: 'Rifiutato', suspended: 'Sospeso' }[account.status] ?? account.status}</span> <a href="/admin/partners/${account.id}"><strong>${account.company}</strong></a></p>
           <p class="small muted">${stats.bookings ? `${plural(stats.bookings, 'prenotazione confermata', 'prenotazioni confermate')}, l’ultima per il ${day(stats.lastDate)}.` : 'Nessuna prenotazione ancora.'} Sconti, listino e condizioni si decidono nella <a href="/admin/partners/${account.id}">scheda del partner</a>.</p>`
         : html`<p class="muted small">Questa agenzia non ha ancora un profilo nell’area B2B. Due modi per portarla dentro:</p>
+          ${inviteLink ? html`<div class="lead-b2b invite-ready"><h3>Collegamento d’invito già pronto</h3>
+            ${inviteLink.url
+              ? html`<p class="small muted">È <strong>lo stesso</strong> che arriva all’agenzia con «Invia l’invito»: puoi incollarlo in un’email tua. Vale fino al ${day(inviteLink.invite.expires_at.slice(0, 10))}, per ${inviteLink.invite.email}, e una volta sola${inviteLink.invite.sent_at ? `; l’email è già partita il ${day(inviteLink.invite.sent_at.slice(0, 10))}` : '; finora non ho mandato nulla'}.</p>
+                <p class="copy-line"><input class="copy-field" id="invite-link" readonly data-select-all value="${inviteLink.url}" aria-label="Collegamento personale"><button class="btn btn-outline btn-sm" type="button" data-copy="#invite-link" data-copied="Copiato">Copia</button></p>
+                ${/^https?:\/\/(localhost|127\.)/.test(inviteLink.url) ? html`<p class="small notice notice-err" role="alert">Attenzione: il collegamento punta a <strong>localhost</strong>, quindi fuori dal tuo computer non si apre. Imposta <code>BASE_URL</code> con l’indirizzo pubblico del sito.</p>` : ''}`
+              : html`<p class="small muted">Esiste un invito aperto per ${inviteLink.invite.email}, ma il suo collegamento non si può più rileggere: usa «Copia il link» qui sotto per averne uno nuovo (quello di prima smette di valere).</p>`}</div>` : ''}
           <form class="form lead-b2b" method="post" action="/admin/leads/${l.id}/invite"><h3>Invitala</h3>
             <p class="small muted">Le arriva un collegamento personale: compila i suoi dati e l’account è già approvato (vale 14 giorni).</p>
             <label class="field"><span class="label">A chi</span><select name="contactId">${contactOptions(contacts, l)}</select></label>
             <label class="field"><span class="label">Un messaggio per lei <em>(facoltativo)</em></span><textarea name="note" rows="2" maxlength="600" placeholder="Come ci siamo detti al telefono…"></textarea></label>
-            <div class="btn-row"><button class="btn btn-gold btn-sm" type="submit" ${l.email_ok && (l.email || contacts.some((c) => c.email)) ? '' : raw('disabled')}>Invia l’invito</button></div></form>
+            <div class="btn-row"><button class="btn btn-gold btn-sm" type="submit" ${l.email_ok && (l.email || contacts.some((c) => c.email)) ? '' : raw('disabled')}>Invia l’invito</button> <button class="btn btn-outline btn-sm" type="submit" formaction="/admin/leads/${l.id}/invite-link" ${l.email_ok && (l.email || contacts.some((c) => c.email)) ? '' : raw('disabled')}>Copia il link, senza inviare</button></div></form>
           <form class="form lead-b2b" method="post" action="/admin/leads/${l.id}/profile" data-confirm="Creare subito il profilo B2B di ${l.company}? L’account nasce approvato."><h3>Oppure crea il profilo adesso</h3>
             <p class="small muted">Utile se ti ha detto di sì a voce: il profilo è approvato e pronto, e puoi già registrarle prenotazioni. L’agenzia sceglie la password da un collegamento e completa lei i dati di fatturazione.</p>
             <label class="field"><span class="label">Intestato a</span><select name="contactId">${contactOptions(contacts, l)}</select></label>

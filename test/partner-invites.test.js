@@ -39,6 +39,25 @@ test('email non valida e agenzia già registrata', (t) => {
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM partner_invites').get().n, 0);
 });
 
+test('lo stesso indirizzo con un invito aperto e il collegamento rileggibile: il collegamento resta lo STESSO (la guida può averlo già incollato in una sua email)', (t) => {
+  const { db, cleanup } = makeApp();
+  t.after(cleanup);
+  const SECRET = 'segreto-del-sito';
+  const one = createInvite(db, { email: 'a@x.example', company: 'Prima', lang: 'it' }, NOW, SECRET);
+  markSent(db, one.invite.id, NOW);
+  const two = createInvite(db, { email: 'A@x.example', company: 'Dopo', lang: 'es' }, NOW + 5 * DAY, SECRET);
+  assert.equal(two.reused, true);
+  assert.equal(two.token, one.token, 'stesso collegamento');
+  assert.equal(inviteByToken(db, one.token, NOW + 5 * DAY).state, 'open', 'e continua a funzionare');
+  assert.deepEqual([two.invite.company, two.invite.lang], ['Dopo', 'es'], 'i dati si aggiornano');
+  assert.equal(two.invite.expires_at, new Date(NOW + 5 * DAY + 14 * DAY).toISOString(), 'la scadenza riparte da oggi');
+  assert.equal(inviteLinkFor({ baseUrl: 'https://x.example', sessionSecret: SECRET }, getInvite(db, one.invite.id), NOW + 5 * DAY), inviteUrl({ baseUrl: 'https://x.example' }, two.invite, one.token));
+  // scaduto: un collegamento nuovo (quello vecchio non vale più comunque)
+  const late = createInvite(db, { email: 'a@x.example' }, NOW + 40 * DAY, SECRET);
+  assert.notEqual(late.token, one.token);
+  assert.equal(inviteByToken(db, late.token, NOW + 40 * DAY).state, 'open');
+});
+
 test('lo stesso indirizzo con un invito aperto: stesso invito, collegamento nuovo e scadenza nuova; dopo annullo o uso, un invito nuovo', (t) => {
   const { db, cleanup } = makeApp();
   t.after(cleanup);
@@ -176,11 +195,11 @@ test('«Copia link»: la copia cifrata riporta lo stesso collegamento, solo finc
   assert.equal(old.token_enc, null);
   assert.equal(inviteLinkFor(cfg, old, NOW), null);
 
-  // un nuovo invito allo stesso indirizzo riusa quello aperto: il collegamento ricopiabile è quello nuovo
+  // un nuovo invito allo stesso indirizzo riusa quello aperto, con lo stesso collegamento (già copiato, magari, in un'email della guida)
   const again = createInvite(db, { email: 'anna@lagoon.example', lang: 'en' }, NOW + DAY, SECRET);
   assert.equal(again.reused, true);
   assert.equal(inviteLinkFor(cfg, row(), NOW + DAY), inviteUrl(cfg, again.invite, again.token));
-  assert.notEqual(again.token, made.token);
+  assert.equal(again.token, made.token);
   // «Rinvia» / «Nuovo link»: lo stesso
   const renewed = renewInvite(db, made.invite.id, NOW + 2 * DAY, SECRET);
   assert.equal(inviteLinkFor(cfg, row(), NOW + 2 * DAY), inviteUrl(cfg, renewed.invite, renewed.token));

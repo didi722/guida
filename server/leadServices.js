@@ -141,9 +141,10 @@ export function createLeadServices(app) {
 
     /**
      * Invita l'agenzia sul sito: un collegamento personale (l'account nasce già approvato) mandato all'indirizzo del referente.
+     * Con `send: false` il collegamento si crea ma NON si manda nulla (la guida lo incolla in una sua email): è lo stesso che partirebbe con l'invito, e un invito successivo lo riusa.
      * @returns {Promise<{ invite: object, url: string, sent: boolean } | { error: 'email'|'exists'|'blocked' }>}
      */
-    async invite(leadId, { contactId = null, lang = null, note = '' } = {}, nowMs = Date.now()) {
+    async invite(leadId, { contactId = null, lang = null, note = '', send = true } = {}, nowMs = Date.now()) {
       const lead = getLead(db, leadId);
       if (!lead) throw new LeadError('notfound');
       const contacts = listContacts(db, leadId);
@@ -163,10 +164,10 @@ export function createLeadServices(app) {
       }
       db.prepare('UPDATE partner_invites SET lead_id = ? WHERE id = ?').run(leadId, made.invite.id);
       const url = inviteUrl(cfg, made.invite, made.token);
-      const sent = (await sendPartnerInvite(app, made.invite, url)) !== false;
+      const sent = send ? (await sendPartnerInvite(app, made.invite, url)) !== false : false;
       if (sent) markSent(db, made.invite.id, nowMs);
       tx(db, () => {
-        logActivity(db, leadId, { kind: 'invite', contactId: contact?.id ?? null, title: `Invito al sito ${sent ? 'mandato a' : 'creato per'} ${email}`, body: sent ? '' : 'L’email non è partita: il collegamento è stato mostrato per mandarlo a mano.', nowMs });
+        logActivity(db, leadId, { kind: 'invite', contactId: contact?.id ?? null, title: send ? `Invito al sito ${sent ? 'mandato a' : 'creato per'} ${email}` : `Collegamento d’invito creato per ${email} (da mandare a mano)`, body: send ? (sent ? '' : 'L’email non è partita: il collegamento è stato mostrato per mandarlo a mano.') : 'Nessuna email mandata dal sito: il collegamento è stato copiato per incollarlo in un messaggio tuo.', nowMs });
         if (['new', 'contacted', 'talking', 'lost'].includes(lead.status)) setStatus(db, leadId, 'invited', { nowMs });
       });
       return { invite: made.invite, url, sent };
