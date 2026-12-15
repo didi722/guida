@@ -12,7 +12,7 @@ import { cleanText, isEmail } from './util.js';
 // ───────────── vocabolario ─────────────
 export const STATUS_LABEL = { new: 'Da contattare', contacted: 'Contattata', potential: 'Potenziale', talking: 'In dialogo', invited: 'Invitata sul sito', client: 'Cliente', lost: 'Non interessata' };
 export const STATUSES = Object.keys(STATUS_LABEL);
-export const KIND_LABEL = { agency: 'Agenzia di viaggi', operator: 'Tour operator', dmc: 'DMC / agenzia incoming', events: 'Eventi e congressi', other: 'Altro' };
+export const KIND_LABEL = { agency: 'Agenzia di viaggi', operator: 'Tour operator', dmc: 'DMC / agenzia incoming', events: 'Eventi e congressi', religious: 'Pellegrinaggi e turismo religioso', seniors: 'Terza età', cultural: 'Associazioni culturali', schools: 'Scuole e studenti', other: 'Altro' };
 export const PRIORITY_LABEL = { 1: 'Alta', 2: 'Media', 3: 'Bassa' };
 export const APPT_LABEL = { visit: 'Visita in azienda', video: 'Videochiamata', call: 'Telefonata', other: 'Altro incontro' };
 /** Le ore di un appuntamento tolgono la disponibilità del sito? Predefinito per tipo (si cambia caso per caso): una telefonata breve no. */
@@ -153,6 +153,17 @@ const SYNONYMS = {
   status: { potential: ['potenziale', 'potenziali', 'potential', 'prospect'], new: ['nuovo', 'nuova', 'da contattare', 'new', 'lead'], contacted: ['contattata', 'contattato', 'contacted'], talking: ['in dialogo', 'interessata', 'interessato', 'talking', 'in trattativa'], invited: ['invitata', 'invitato', 'invited'], client: ['cliente', 'client', 'attiva'], lost: ['persa', 'perso', 'non interessata', 'non interessato', 'lost', 'no'] },
   priority: { 1: ['1', 'alta', 'high', 'a'], 2: ['2', 'media', 'medium', 'm', 'normale'], 3: ['3', 'bassa', 'low', 'b'] },
 };
+/** Il tipo di un contatto scritto a parole («Ufficio diocesano pellegrinaggi», «Università della terza età»…): prima i sinonimi esatti, poi le parole che lo rivelano. */
+function pickKind(raw) {
+  const exact = pickKey(raw, SYNONYMS.kind, 'agency');
+  if (exact) return exact;
+  const t = String(raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/pellegrin|diocesan|religios|parrocch|confratern|santuar|giubile|pilgrim/.test(t)) return 'religious';
+  if (/terza eta|unitre|universita|senior/.test(t)) return 'seniors';
+  if (/scolastic|student|scuol|school/.test(t)) return 'schools';
+  if (/cultural|amici dei musei|touring|\bfai\b|cral|circol|turismo sociale/.test(t)) return 'cultural';
+  return null;
+}
 function pickKey(raw, map, fallback) {
   const t = fold(raw);
   if (!t) return fallback;
@@ -186,7 +197,7 @@ export function cleanLead(input, { lenient = false } = {}) {
     warnings,
     value: {
       company,
-      kind: pickKey(input.kind, SYNONYMS.kind, 'agency') ?? (KIND_LABEL[input.kind] ? input.kind : 'other'),
+      kind: pickKind(input.kind) ?? (KIND_LABEL[input.kind] ? input.kind : 'other'),
       status: pickKey(input.status, SYNONYMS.status, 'new') ?? 'new',
       priority: pickKey(input.priority, SYNONYMS.priority, 2) ?? 2,
       source: cleanText(input.source, 120).replace(/\s+/g, ' '),

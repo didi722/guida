@@ -3,7 +3,7 @@ import express from 'express';
 import { send } from '../http.js';
 import { normLang, LANGS } from '../langs.js';
 import { LeadError, getContact, getLead, recipients } from '../leads.js';
-import { TEMPLATE_KEYS, cancelEmail, composeEmail, estimateSendTimes, fillTemplate, queuedEmails, recentEmails, saveSendSettings, saveSender, saveTemplate, sendSettings, senderOf, sentOn, setPaused, templates, unknownVariables, variablesFor } from '../leadMail.js';
+import { EDITABLE_KEYS, TEMPLATE_KEYS, cancelEmail, composeEmail, estimateSendTimes, fillTemplate, queuedEmails, recentEmails, saveSendSettings, saveSender, saveTemplate, sendSettings, senderOf, sentOn, setPaused, templates, unknownVariables, variablesFor } from '../leadMail.js';
 import { isEmail } from '../util.js';
 import { localToInstant, nowRome, isDate } from '../time.js';
 import { cleanText } from '../util.js';
@@ -113,12 +113,12 @@ export function adminLeadsMailRouter(app) {
     send(res, templatesPage(ctxOf(req), { templates: all, key, lang, sample: sample(key, lang), flash: error ? '' : flash(req), error }), status);
   };
   r.get('/leads/templates', (req, res) => {
-    const key = TEMPLATE_KEYS.includes(req.query.key) ? req.query.key : 'presentation';
+    const key = EDITABLE_KEYS.includes(req.query.key) ? req.query.key : 'presentation';
     const lang = LANGS.includes(req.query.lang) ? req.query.lang : 'it';
     templatesView(req, res, { key, lang });
   });
   r.post('/leads/templates', form, async (req, res) => {
-    const key = TEMPLATE_KEYS.includes(req.body.key) ? req.body.key : 'presentation';
+    const key = EDITABLE_KEYS.includes(req.body.key) ? req.body.key : 'presentation';
     const lang = LANGS.includes(req.body.lang) ? req.body.lang : 'it';
     const back = (ok) => res.redirect(303, `/admin/leads/templates?key=${key}&lang=${lang}&ok=${ok}`);
     const subject = cleanText(req.body.subject, 200);

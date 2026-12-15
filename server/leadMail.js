@@ -9,8 +9,21 @@ import { addDays, dayOfWeek, localToInstant, nowRome } from './time.js';
 import { cleanText, isEmail } from './util.js';
 
 export const TEMPLATE_KEYS = ['presentation', 'followup', 'thanks'];
-export const TEMPLATE_LABEL = { presentation: 'Presentazione', followup: 'Sollecito', thanks: 'Dopo un incontro', custom: 'Scritta a mano' };
+/**
+ * Le varianti della presentazione, per chi non è un'agenzia: ogni contatto riceve quella del suo «Tipo» (se non ce n'è una, la presentazione di sempre).
+ * Nella coda e nello storico restano «Presentazione»: cambia solo il testo.
+ */
+export const PRESENTATION_VARIANTS = {
+  presentation_religious: { label: 'Presentazione · pellegrinaggi', kinds: ['religious'], hint: 'Per uffici diocesani, parrocchie, confraternite e operatori di turismo religioso (a loro parte al posto della presentazione di sempre).' },
+  presentation_groups: { label: 'Presentazione · terza età e associazioni', kinds: ['seniors', 'cultural'], hint: 'Per università della terza età, Amici dei Musei, Touring Club, FAI e circoli (a loro parte al posto della presentazione di sempre).' },
+};
+/** I modelli che si possono modificare in Modelli: quelli delle email e le varianti della presentazione. */
+export const EDITABLE_KEYS = ['presentation', ...Object.keys(PRESENTATION_VARIANTS), 'followup', 'thanks'];
+/** Il modello della presentazione per un contatto di questo tipo. */
+export const presentationKeyFor = (kind) => Object.entries(PRESENTATION_VARIANTS).find(([, v]) => v.kinds.includes(kind))?.[0] ?? 'presentation';
+export const TEMPLATE_LABEL = { presentation: 'Presentazione', ...Object.fromEntries(Object.entries(PRESENTATION_VARIANTS).map(([k, v]) => [k, v.label])), followup: 'Sollecito', thanks: 'Dopo un incontro', custom: 'Scritta a mano' };
 export const TEMPLATE_HINT = {
+  ...Object.fromEntries(Object.entries(PRESENTATION_VARIANTS).map(([k, v]) => [k, v.hint])),
   presentation: 'La prima email: chi sei, cosa fai per le agenzie e dove vedere come lavori.',
   followup: 'Un solo promemoria gentile, se non rispondono (parte da solo, se lo scegli).',
   thanks: 'Dopo una telefonata, una videochiamata o una visita.',
@@ -226,6 +239,116 @@ Quedo a su disposición para cualquier duda.
   },
 };
 
+// le varianti: italiano, inglese e spagnolo scritti apposta; in giapponese vale la presentazione di sempre
+DEFAULT_TEMPLATES.presentation_religious = {
+  it: {
+    subject: 'Una guida a Venezia per i vostri pellegrinaggi e viaggi di gruppo',
+    body: `{{saluto}}
+
+mi chiamo {{guida}}, sono una guida turistica abilitata a Venezia e guido in italiano, inglese, spagnolo e giapponese.
+
+Vi scrivo perché so che organizzate pellegrinaggi e viaggi di gruppo, e che Venezia può essere una tappa: la Basilica di San Marco, le grandi chiese, le Scuole Grandi, la storia religiosa della città. Posso accompagnare il vostro gruppo per una mezza giornata, per una giornata o per più giorni, con una visita pensata per chi viaggia per fede e per cultura, e occuparmi anche dell’accoglienza all’arrivo e dell’assistenza sul posto.
+
+Se il viaggio è curato da un’agenzia o da un tour operator, posso lavorare anche con loro: basta indicarmi il referente.
+
+Per un preventivo o per sapere se sono libero nelle vostre date, rispondete pure a questa email con periodo, numero di persone e durata. Per le agenzie ho anche un’area riservata dove prenotare da sole, a qualsiasi ora:
+{{link_agenzie}}
+
+Se preferite, ci sentiamo volentieri per telefono o in videochiamata.
+
+{{firma}}`,
+  },
+  en: {
+    subject: 'A licensed guide in Venice for your pilgrimages and group trips',
+    body: `{{saluto}}
+
+my name is {{guida}} and I am a licensed tour guide in Venice. I guide in Italian, English, Spanish and Japanese.
+
+I am writing because you organise pilgrimages and group trips, and Venice may be one of the stops: St Mark’s Basilica, the great churches, the Scuole Grandi and the religious history of the city. I can accompany your group for half a day, a full day or several days, with a visit designed for people who travel for faith and culture, and I can also take care of the welcome on arrival and on-site assistance.
+
+If the trip is handled by an agency or tour operator, I am happy to work with them too: just tell me who to contact.
+
+For a quote, or to check whether I am free on your dates, simply reply to this email with the period, the number of people and the length of stay. For agencies I also have a private area where you can book on your own, at any time:
+{{link_agenzie}}
+
+If you prefer, we can speak by phone or video call.
+
+{{firma}}`,
+  },
+  es: {
+    subject: 'Una guía en Venecia para sus peregrinaciones y viajes en grupo',
+    body: `{{saluto}}
+
+me llamo {{guida}} y soy guía turístico habilitado en Venecia. Guío en italiano, inglés, español y japonés.
+
+Les escribo porque organizan peregrinaciones y viajes en grupo, y Venecia puede ser una de las paradas: la Basílica de San Marcos, las grandes iglesias, las Scuole Grandi y la historia religiosa de la ciudad. Puedo acompañar a su grupo media jornada, un día o varios días, con una visita pensada para quien viaja por fe y por cultura, y ocuparme también de la recepción a la llegada y de la asistencia sobre el terreno.
+
+Si el viaje lo gestiona una agencia o un operador, también puedo trabajar con ellos: solo díganme con quién contactar.
+
+Para un presupuesto, o para saber si estoy libre en sus fechas, respondan a este correo con el periodo, el número de personas y la duración. Para las agencias tengo además un área reservada donde reservar por su cuenta, a cualquier hora:
+{{link_agenzie}}
+
+Si lo prefieren, podemos hablar por teléfono o por videollamada.
+
+{{firma}}`,
+  },
+  ja: DEFAULT_TEMPLATES.presentation.ja,
+};
+DEFAULT_TEMPLATES.presentation_groups = {
+  it: {
+    subject: 'Una guida a Venezia per i vostri soci e i vostri viaggi',
+    body: `{{saluto}}
+
+mi chiamo {{guida}}, sono una guida turistica abilitata a Venezia e guido in italiano, inglese, spagnolo e giapponese.
+
+Vi scrivo perché la vostra associazione organizza visite e viaggi per i soci. Se Venezia è nei vostri programmi, posso proporvi una visita guidata su misura per il vostro gruppo: un ritmo tranquillo, il tema che preferite (arte, storia, vita quotidiana, le isole della laguna) e percorsi scelti perché nessuno si stanchi più del necessario. Posso occuparmi anche dell’accoglienza all’arrivo e dell’assistenza durante la giornata.
+
+Se il viaggio è organizzato da un’agenzia o da un pullman turistico, posso lavorare anche con loro: basta indicarmi il referente.
+
+Per un preventivo rispondete pure a questa email con periodo, numero di persone e durata della visita. Per le agenzie ho anche un’area riservata dove prenotare da sole, a qualsiasi ora:
+{{link_agenzie}}
+
+Se preferite, ci sentiamo volentieri per telefono o in videochiamata.
+
+{{firma}}`,
+  },
+  en: {
+    subject: 'A licensed guide in Venice for your members and your trips',
+    body: `{{saluto}}
+
+my name is {{guida}} and I am a licensed tour guide in Venice. I guide in Italian, English, Spanish and Japanese.
+
+I am writing because your association organises visits and trips for its members. If Venice is on your programme, I can offer a guided visit tailored to your group: an unhurried pace, the theme you prefer (art, history, daily life, the lagoon islands) and routes chosen so that nobody gets more tired than necessary. I can also take care of the welcome on arrival and assistance during the day.
+
+If the trip is organised by an agency or a coach operator, I am happy to work with them too: just tell me who to contact.
+
+For a quote, simply reply to this email with the period, the number of people and the length of the visit. For agencies I also have a private area where you can book on your own, at any time:
+{{link_agenzie}}
+
+If you prefer, we can speak by phone or video call.
+
+{{firma}}`,
+  },
+  es: {
+    subject: 'Una guía en Venecia para sus socios y sus viajes',
+    body: `{{saluto}}
+
+me llamo {{guida}} y soy guía turístico habilitado en Venecia. Guío en italiano, inglés, español y japonés.
+
+Les escribo porque su asociación organiza visitas y viajes para los socios. Si Venecia está en sus planes, puedo proponerles una visita guiada a medida para su grupo: un ritmo tranquilo, el tema que prefieran (arte, historia, vida cotidiana, las islas de la laguna) y recorridos elegidos para que nadie se canse más de lo necesario. Puedo ocuparme también de la recepción a la llegada y de la asistencia durante el día.
+
+Si el viaje lo organiza una agencia o una empresa de autocares, también puedo trabajar con ellos: solo díganme con quién contactar.
+
+Para un presupuesto, respondan a este correo con el periodo, el número de personas y la duración de la visita. Para las agencias tengo además un área reservada donde reservar por su cuenta, a cualquier hora:
+{{link_agenzie}}
+
+Si lo prefieren, podemos hablar por teléfono o por videollamada.
+
+{{firma}}`,
+  },
+  ja: DEFAULT_TEMPLATES.presentation.ja,
+};
+
 // ───────────── impostazioni d'invio e modelli modificati ─────────────
 export const SEND_DEFAULTS = {
   paused: false, // l'invio automatico è fermo (la coda resta com'è)
@@ -315,7 +438,7 @@ export function setPaused(db, paused) {
 export function templates(db) {
   const saved = getSetting(db, 'lead_templates', {}) ?? {};
   const out = {};
-  for (const key of TEMPLATE_KEYS) {
+  for (const key of EDITABLE_KEYS) {
     out[key] = {};
     for (const lang of LANGS) {
       const mine = saved[key]?.[lang];
@@ -330,7 +453,7 @@ export const unknownVariables = (text) => [...new Set([...String(text ?? '').mat
 
 /** Salva un modello modificato. Testo vuoto = si torna a quello di partenza. @throws {LeadError} 'template' | 'placeholder' */
 export function saveTemplate(db, key, lang, { subject, body }) {
-  if (!TEMPLATE_KEYS.includes(key) || !LANGS.includes(lang)) throw new LeadError('template');
+  if (!EDITABLE_KEYS.includes(key) || !LANGS.includes(lang)) throw new LeadError('template');
   const saved = getSetting(db, 'lead_templates', {}) ?? {};
   const s = cleanText(subject, 200).replace(/\s+/g, ' ');
   const b = String(body ?? '').replace(/\r\n/g, '\n').trim().slice(0, 6000);
@@ -388,7 +511,9 @@ export const fillTemplate = (text, vars) => String(text ?? '').replace(/\{\{\s*(
  */
 export function composeEmail(app, { lead, contact = null, template = 'presentation', lang = null }) {
   const l = normLang(lang ?? contact?.lang ?? lead.lang);
-  const tpl = templates(app.db)[template]?.[l] ?? templates(app.db).presentation[l];
+  const all = templates(app.db);
+  const key = template === 'presentation' ? presentationKeyFor(lead.kind) : template; // a chi non è un'agenzia, la variante della presentazione
+  const tpl = all[key]?.[l] ?? all.presentation[l];
   const vars = variablesFor(app, lead, contact, l);
   return {
     to: contact?.email || lead.email || '',
