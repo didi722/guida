@@ -245,7 +245,7 @@ DEFAULT_TEMPLATES.presentation_religious = {
     subject: 'Una guida a Venezia per i vostri pellegrinaggi e viaggi di gruppo',
     body: `{{saluto}}
 
-mi chiamo {{guida}}, sono una guida turistica abilitata a Venezia e guido in italiano, inglese, spagnolo e giapponese.
+mi chiamo {{guida}}, sono una guida turistica abilitata a Venezia e guido in italiano, inglese, spagnolo e giapponese. Ho una laurea magistrale in storia delle religioni, e per questo mi occupo con particolare piacere di chi viaggia per motivi di fede.
 
 Vi scrivo perché so che organizzate pellegrinaggi e viaggi di gruppo, e che Venezia può essere una tappa: la Basilica di San Marco, le grandi chiese, le Scuole Grandi, la storia religiosa della città. Posso accompagnare il vostro gruppo per una mezza giornata, per una giornata o per più giorni, con una visita pensata per chi viaggia per fede e per cultura, e occuparmi anche dell’accoglienza all’arrivo e dell’assistenza sul posto.
 
@@ -262,7 +262,7 @@ Se preferite, ci sentiamo volentieri per telefono o in videochiamata.
     subject: 'A licensed guide in Venice for your pilgrimages and group trips',
     body: `{{saluto}}
 
-my name is {{guida}} and I am a licensed tour guide in Venice. I guide in Italian, English, Spanish and Japanese.
+my name is {{guida}} and I am a licensed tour guide in Venice. I guide in Italian, English, Spanish and Japanese. I hold a master’s degree in the history of religions, which is why I particularly enjoy working with groups who travel for reasons of faith.
 
 I am writing because you organise pilgrimages and group trips, and Venice may be one of the stops: St Mark’s Basilica, the great churches, the Scuole Grandi and the religious history of the city. I can accompany your group for half a day, a full day or several days, with a visit designed for people who travel for faith and culture, and I can also take care of the welcome on arrival and on-site assistance.
 
@@ -279,7 +279,7 @@ If you prefer, we can speak by phone or video call.
     subject: 'Una guía en Venecia para sus peregrinaciones y viajes en grupo',
     body: `{{saluto}}
 
-me llamo {{guida}} y soy guía turístico habilitado en Venecia. Guío en italiano, inglés, español y japonés.
+me llamo {{guida}} y soy guía turístico habilitado en Venecia. Guío en italiano, inglés, español y japonés. Tengo un máster en historia de las religiones, por lo que disfruto especialmente trabajando con grupos que viajan por motivos de fe.
 
 Les escribo porque organizan peregrinaciones y viajes en grupo, y Venecia puede ser una de las paradas: la Basílica de San Marcos, las grandes iglesias, las Scuole Grandi y la historia religiosa de la ciudad. Puedo acompañar a su grupo media jornada, un día o varios días, con una visita pensada para quien viaja por fe y por cultura, y ocuparme también de la recepción a la llegada y de la asistencia sobre el terreno.
 

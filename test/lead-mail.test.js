@@ -532,6 +532,7 @@ test('presentazione: chi non è un’agenzia riceve la variante del suo tipo, mo
   assert.match(M.composeEmail(app, { lead: sen, template: 'presentation' }).subject, /soci/);
   assert.match(M.composeEmail(app, { lead: ag, template: 'presentation' }).subject, /Collaborazione con Agenzia/);
   assert.match(M.composeEmail(app, { lead: rel, template: 'presentation', lang: 'en' }).body, /pilgrimages/);
+  assert.match(M.composeEmail(app, { lead: rel, template: 'presentation' }).body, /laurea magistrale in storia delle religioni/);
   M.saveTemplate(db, 'presentation_religious', 'it', { subject: 'Per {{agenzia}}', body: '{{saluto}}\n\nCiao\n\n{{firma}}' });
   assert.equal(M.composeEmail(app, { lead: rel, template: 'presentation' }).subject, 'Per Diocesi');
   assert.match(M.composeEmail(app, { lead: ag, template: 'presentation' }).subject, /Collaborazione/);
