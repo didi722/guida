@@ -2,7 +2,7 @@
 import { html, raw } from '../html.js';
 import { LANGS, LANG_META } from '../langs.js';
 import { IMPORT_COLUMNS, IMPORT_WARNING, MAX_IMPORT_ROWS } from '../leads.js';
-import { SEND_LABEL, TEMPLATE_HINT, TEMPLATE_KEYS, TEMPLATE_LABEL, VARIABLES } from '../leadMail.js';
+import { EDITABLE_KEYS, SEND_LABEL, presentationKeyFor, TEMPLATE_HINT, TEMPLATE_KEYS, TEMPLATE_LABEL, VARIABLES } from '../leadMail.js';
 import { fmtDate } from '../time.js';
 import { adminLayout } from './admin.js';
 import { statusChip } from './admin-leads.js';
@@ -65,11 +65,11 @@ export function bulkReviewPage(ctx, { items, settings, ret = '', error = '', tem
 <form class="card pad form" method="post" action="/admin/leads/bulk/queue">
   <input type="hidden" name="return" value="${ret}"><input type="hidden" name="template" value="${template}">
   <h2>${followup ? 'Sollecito' : 'Presentazione'} a ${plural(items.length, 'agenzia', 'agenzie')}</h2>
-  <p class="muted">Controlla chi ${followup ? 'lo' : 'la'} riceve e in che lingua: ogni email usa il <a href="/admin/leads/templates">modello «${TEMPLATE_LABEL[template]}»</a> con il nome dell’agenzia e del referente. Vengono messe <strong>in coda</strong> e partono da sole, nei giorni lavorativi dalle ${settings.fromHour} alle ${settings.toHour}, al massimo ${settings.dailyCap} al giorno (con una pausa di ${settings.minGapMin} minuti): ${ready ? `${plural(ready, 'email', 'email')} in circa ${plural(days, 'giorno', 'giorni')}` : 'nessuna da inviare'}. Puoi annullarle una per una da <a href="/admin/leads/mail">Email</a>.${followup ? ' Un sollecito parte solo se nel frattempo l’agenzia non ha risposto: se il contatto è andato avanti (in trattativa, cliente…) viene saltato da solo.' : ''}</p>
+  <p class="muted">Controlla chi ${followup ? 'lo' : 'la'} riceve e in che lingua: ogni email usa il <a href="/admin/leads/templates">modello «${TEMPLATE_LABEL[template]}»</a>${followup ? '' : ' (a pellegrinaggi, terza età e associazioni parte la loro variante, indicata sotto il nome)'} con il nome dell’agenzia e del referente. Vengono messe <strong>in coda</strong> e partono da sole, nei giorni lavorativi dalle ${settings.fromHour} alle ${settings.toHour}, al massimo ${settings.dailyCap} al giorno (con una pausa di ${settings.minGapMin} minuti): ${ready ? `${plural(ready, 'email', 'email')} in circa ${plural(days, 'giorno', 'giorni')}` : 'nessuna da inviare'}. Puoi annullarle una per una da <a href="/admin/leads/mail">Email</a>.${followup ? ' Un sollecito parte solo se nel frattempo l’agenzia non ha risposto: se il contatto è andato avanti (in trattativa, cliente…) viene saltato da solo.' : ''}</p>
   <div class="card table-wrap"><table class="table"><thead><tr><th aria-label="Includi"></th><th>Agenzia</th><th>Scrivo a</th><th>Ultima email</th><th>Lingua</th></tr></thead><tbody>
   ${items.map((i) => html`<tr class="${i.problem ? 'is-skip' : ''}">
     <td class="lead-check">${i.problem ? '' : html`<input type="checkbox" name="ids" value="${i.lead.id}" checked aria-label="Includi ${i.lead.company}">`}</td>
-    <td><a href="/admin/leads/${i.lead.id}">${i.lead.company}</a><br>${statusChip(i.lead.status)}${i.lead.last_contact_on ? html` <small class="muted">ultimo contatto il ${day(i.lead.last_contact_on)}</small>` : ''}</td>
+    <td><a href="/admin/leads/${i.lead.id}">${i.lead.company}</a><br>${statusChip(i.lead.status)}${!followup && presentationKeyFor(i.lead.kind) !== 'presentation' && !i.problem ? html` <small class="muted">modello «${TEMPLATE_LABEL[presentationKeyFor(i.lead.kind)]}»</small>` : ''}${i.lead.last_contact_on ? html` <small class="muted">ultimo contatto il ${day(i.lead.last_contact_on)}</small>` : ''}</td>
     <td>${i.problem ? html`<span class="field-error">${i.problem}</span>` : html`${i.to}${i.name ? html`<br><small class="muted">${i.name}</small>` : ''}`}</td>
     <td>${i.problem ? '' : html`${lastLine(i)}${note(i)}`}</td>
     <td>${i.problem ? '' : html`<select name="lang_${i.lead.id}" aria-label="Lingua per ${i.lead.company}">${LANGS.map((l) => html`<option value="${l}" ${sel(i.lang === l)}>${LANG_META[l].name}</option>`)}</select>`}</td></tr>`)}
@@ -153,7 +153,7 @@ export function templatesPage(ctx, { templates, key, lang, sample, flash = '', e
   const link = (k, l) => `/admin/leads/templates?key=${k}&lang=${l}`;
   const body = html`
 <p class="muted">Sono i testi delle email commerciali, in quattro lingue. Ogni lingua ha il suo testo: modificalo come vuoi. Nei testi puoi usare i segnaposto qui sotto; il sito li sostituisce con i dati di ogni agenzia.</p>
-<div class="tabs-bar"><nav class="tabs" aria-label="Modello">${TEMPLATE_KEYS.map((k) => html`<a class="tab" href="${link(k, lang)}" ${key === k ? raw('aria-current="page"') : ''}>${TEMPLATE_LABEL[k]}</a>`)}</nav>
+<div class="tabs-bar"><nav class="tabs" aria-label="Modello">${EDITABLE_KEYS.map((k) => html`<a class="tab" href="${link(k, lang)}" ${key === k ? raw('aria-current="page"') : ''}>${TEMPLATE_LABEL[k]}</a>`)}</nav>
   <nav class="tabs" aria-label="Lingua">${LANGS.map((l) => html`<a class="tab" href="${link(key, l)}" ${lang === l ? raw('aria-current="page"') : ''}>${LANG_META[l].name}</a>`)}</nav></div>
 <form class="card pad form" method="post" action="/admin/leads/templates">
   <input type="hidden" name="key" value="${key}"><input type="hidden" name="lang" value="${lang}">

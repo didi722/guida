@@ -520,3 +520,27 @@ test('coda: l’orario stimato segue la pausa, il tetto del giorno, la finestra 
   M.setPaused(db, true);
   assert.deepEqual(M.estimateSendTimes(db, M.queuedEmails(db), NOW), [null, null, null, null]);
 });
+
+test('presentazione: chi non è un’agenzia riceve la variante del suo tipo, modificabile, e resta «Presentazione» in coda', () => {
+  const app = makeApp();
+  const { db } = app;
+  const mk2 = (company, kind) => mk(db, { company, kind, email: `${company.toLowerCase()}@x.it` });
+  const rel = mk2('Diocesi', 'religious');
+  const sen = mk2('Unitre', 'seniors');
+  const ag = mk2('Agenzia', 'agency');
+  assert.match(M.composeEmail(app, { lead: rel, template: 'presentation' }).subject, /pellegrinaggi/);
+  assert.match(M.composeEmail(app, { lead: sen, template: 'presentation' }).subject, /soci/);
+  assert.match(M.composeEmail(app, { lead: ag, template: 'presentation' }).subject, /Collaborazione con Agenzia/);
+  assert.match(M.composeEmail(app, { lead: rel, template: 'presentation', lang: 'en' }).body, /pilgrimages/);
+  M.saveTemplate(db, 'presentation_religious', 'it', { subject: 'Per {{agenzia}}', body: '{{saluto}}\n\nCiao\n\n{{firma}}' });
+  assert.equal(M.composeEmail(app, { lead: rel, template: 'presentation' }).subject, 'Per Diocesi');
+  assert.match(M.composeEmail(app, { lead: ag, template: 'presentation' }).subject, /Collaborazione/);
+  const c = M.composeEmail(app, { lead: rel, template: 'presentation' });
+  const q = M.queueEmail(db, { leadId: rel.id, to: rel.email, template: 'presentation', lang: c.lang, subject: c.subject, body: c.body, sendAfter: NOW }, NOW);
+  assert.ok(q);
+});
+
+test('importazione: i tipi dell’elenco delle nicchie diventano tipi del sito', () => {
+  const kinds = ['Ufficio diocesano pellegrinaggi', 'Ufficio diocesano turismo', 'Tour operator religioso', 'Università della terza età', 'Associazione terza età', 'Associazione culturale (Amici dei Musei)', 'Associazione culturale (Touring Club - Club di Territorio)', 'Associazione culturale (FAI)', 'Associazione CRAL', 'Associazione turismo sociale', 'Tour operator scolastico', 'Tour operator studenti (estero)', 'Tour operator cori e musica', 'Agenzia di viaggi', 'Tour operator'];
+  assert.deepEqual(kinds.map((k) => L.cleanLead({ company: 'X', kind: k }, { lenient: true }).value.kind), ['religious', 'religious', 'religious', 'seniors', 'seniors', 'cultural', 'cultural', 'cultural', 'cultural', 'cultural', 'schools', 'schools', 'other', 'agency', 'operator']);
+});
