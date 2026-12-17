@@ -23,10 +23,12 @@ export const COLORS = { band: '#dfca77', gold: '#d6bb51', bronze: '#af9168', ink
 const C = COLORS;
 
 // ───────────── font e testo ─────────────
-const FONT_DIR = path.join(ROOT, 'node_modules', '@fontsource', 'josefin-sans', 'files');
+// Josefin Sans (sottoinsieme latino) con UN solo glifo cambiato: la chiocciola «@» è quella di Noto Sans JP, perché alcuni lettori di PDF
+// disegnano male quella di Josefin (e nei PDF c'è il contatto email). Come si rifanno i file: server/fonts/LEGGIMI.txt.
+const FONT_DIR = path.join(ROOT, 'server', 'fonts');
 const FONT_FILES = { R: '400-normal', L: '300-normal', B: '700-normal', I: '400-italic' };
 let fontBuffers = null;
-const loadFonts = () => (fontBuffers ??= Object.fromEntries(Object.entries(FONT_FILES).map(([k, f]) => [k, fs.readFileSync(path.join(FONT_DIR, `josefin-sans-latin-${f}.woff`))])));
+const loadFonts = () => (fontBuffers ??= Object.fromEntries(Object.entries(FONT_FILES).map(([k, f]) => [k, fs.readFileSync(path.join(FONT_DIR, `JosefinSans-${f}.at.ttf`))])));
 
 // Glifi presenti nel sottoinsieme latino di Josefin Sans (ASCII, Latin-1, punteggiatura generale, €, ™):
 // bastano per italiano, inglese e spagnolo (ñ Ñ á é í ó ú ü ¿ ¡ « » “ ” ‘ ’ – — € º ª).
@@ -104,7 +106,7 @@ function useJapaneseFont(doc) {
  *  - mode 'cobrand' (voucher): l'intestazione resta quella della guida e il logo dell'agenzia prende il posto dell'etichetta, a destra;
  *  - mode 'agency' (preventivo): l'intestazione è dell'agenzia (logo, nome e recapiti) e a destra c'è l'etichetta del documento.
  */
-export function createDoc(app, { title, subject, lang, label, brand = null }) {
+export function createDoc(app, { title, subject, lang, label, brand = null, headerContact = null }) {
   const { site } = app.cfg;
   const doc = new PDFDocument({
     size: 'A4',
@@ -116,7 +118,7 @@ export function createDoc(app, { title, subject, lang, label, brand = null }) {
   for (const [name, buf] of Object.entries(loadFonts())) doc.registerFont(name, buf);
   useJapaneseFont(doc);
   doc.page.margins.top = PAGE.m;
-  drawHeader(doc, app, lang, label, { brand });
+  drawHeader(doc, app, lang, label, { brand, headerContact });
   // le pagine successive hanno un'intestazione compatta
   doc.on('pageAdded', () => {
     drawHeader(doc, app, lang, label, { compact: true, brand });
@@ -142,7 +144,8 @@ function drawLogoBox(doc, logo, x, y, { maxW, maxH, right = false }) {
   return { w: w + pad * 2, h: h + pad * 2 };
 }
 
-function drawHeader(doc, app, lang, label, { compact = false, brand = null } = {}) {
+/** `headerContact` (facoltativo, solo prima pagina): righe di recapito (email, telefono) scritte a destra nella fascia gialla, sotto l'etichetta. */
+function drawHeader(doc, app, lang, label, { compact = false, brand = null, headerContact = null } = {}) {
   const { site } = app.cfg;
   const h = compact ? 52 : 86;
   const agency = brand?.mode === 'agency';
@@ -158,8 +161,12 @@ function drawHeader(doc, app, lang, label, { compact = false, brand = null } = {
   } else {
     doc.fillColor(C.ink).font('B').fontSize(compact ? 14 : 21).text(fold(site.name), PAGE.m, compact ? 18 : 26, { lineBreak: false });
     if (!compact) doc.font('R').fontSize(8.5).text(fold(pick(site.tagline, lang).toUpperCase()), PAGE.m, 54, { characterSpacing: 1.2, lineBreak: false });
+    const lines = !compact && !brand?.logo && headerContact?.length ? headerContact : null;
     if (!compact && brand?.logo) drawLogoBox(doc, brand.logo, PAGE.w - PAGE.m, 14, { maxW: 150, maxH: 44, right: true });
-    else doc.font('B').fontSize(compact ? 8 : 9).text(fold(String(label).toUpperCase()), PAGE.m, compact ? 21 : 37, { width: CW, align: 'right', characterSpacing: 1.4, lineBreak: false });
+    else if (lines) {
+      doc.font('B').fontSize(8).text(fold(String(label).toUpperCase()), PAGE.m, 15, { width: CW, align: 'right', characterSpacing: 1.4, lineBreak: false });
+      lines.slice(0, 3).forEach((line, i) => doc.font('B').fontSize(11.5).text(fold(line), PAGE.m, 33 + i * 16, { width: CW, align: 'right', lineBreak: false }));
+    } else doc.font('B').fontSize(compact ? 8 : 9).text(fold(String(label).toUpperCase()), PAGE.m, compact ? 21 : 37, { width: CW, align: 'right', characterSpacing: 1.4, lineBreak: false });
   }
   doc.restore();
   doc.x = PAGE.m;

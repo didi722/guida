@@ -56,7 +56,7 @@ function compose(app, lang, { pad = 0, compact = false, tight = false } = {}) {
   const { cfg, rates: ratesStore } = app;
   const rates = ratesStore.get();
   const s = rates.surcharges;
-  const doc = createDoc(app, { title: `${t('ratesheet.title')} · ${cfg.site.name}`, subject: t('ratesheet.title'), lang, label: t('ratesheet.label') });
+  const doc = createDoc(app, { title: `${t('ratesheet.title')} · ${cfg.site.name}`, subject: t('ratesheet.title'), lang, label: t('ratesheet.label'), headerContact: [cfg.site.email, cfg.site.phone].filter(Boolean) });
   let units = 0;
   const k = tight ? 0.55 : 1; // «tight»: gli spazi fissi si riducono (lingue con testi lunghi)
   const gap = (n) => {

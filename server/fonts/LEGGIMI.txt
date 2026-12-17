@@ -21,3 +21,14 @@ Come sono stati ottenuti (fontTools):
 
 Il PDF contiene poi solo i glifi davvero usati. Il font si usa solo per i testi con kana o ideogrammi (server/pdf.js,
 useJapaneseFont); tutto il resto resta in Josefin Sans.
+
+
+Josefin Sans con la chiocciola cambiata (JosefinSans-*.at.ttf)
+==============================================================
+
+Sono i file statici latini di Josefin Sans (@fontsource/josefin-sans, licenza SIL OFL 1.1: pesi 300, 400, 700 e corsivo 400)
+in cui è stato sostituito UN SOLO glifo, la chiocciola «@», con quella di Noto Sans JP (stesse unità: 1000 per em, la larghezza
+avanzata è quella della nuova chiocciola). Il motivo: alcuni lettori di PDF disegnano male la chiocciola di Josefin, e nei PDF
+c'è l'email di contatto. Tutto il resto del font è invariato. Come si rifanno (fontTools): per ogni peso si apre il .woff, si
+disegna il glifo «@» di NotoSansJP-Regular (Bold per il 700) con TransformPen in un TTGlyphPen, lo si assegna a glyf[nome di «@»],
+si aggiorna hmtx (larghezza e lsb) e si salva come TTF (flavor=None).
