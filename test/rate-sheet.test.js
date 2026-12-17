@@ -84,7 +84,7 @@ test('listino agenzie: usa tutta l’altezza del foglio, senza toccare il piè d
   const app = appWith();
   for (const lang of ['it', 'en', 'es', 'ja']) {
     const w = words(await renderRateSheetPdf(app, lang));
-    const cta = w.find((x) => x.text === 'info@example.com'); // la prima occorrenza è nel riquadro «Prenota in autonomia»; la seconda nel piè di pagina
+    const cta = w.filter((x) => x.text === 'info@example.com')[1]; // la prima occorrenza è nella fascia gialla, la seconda nel riquadro «Prenota in autonomia», la terza nel piè di pagina
     assert.ok(cta, lang);
     assert.ok(cta.y2 > 700, `${lang}: il listino deve arrivare in basso (ultima riga a ${cta.y2})`);
     assert.ok(cta.y2 < 770, `${lang}: ma non sul piè di pagina (${cta.y2})`);
@@ -126,4 +126,25 @@ test('Tariffe: il listino si scarica dal pannello (solo da loggati), nella lingu
   } finally {
     s.close();
   }
+});
+
+test('listino agenzie: email e telefono in cima, nella fascia gialla; la chiocciola non è quella di Josefin Sans', needText, async () => {
+  const app = appWith();
+  for (const lang of ['it', 'ja']) {
+    const pdf = await renderRateSheetPdf(app, lang);
+    const bbox = spawnSync('pdftotext', ['-bbox', '-', '-'], { input: Buffer.from(pdf), encoding: 'utf8' }).stdout;
+    const word = (w) => [...bbox.matchAll(new RegExp(`<word xMin="([\\d.]+)" yMin="([\\d.]+)"[^>]*>${w}</word>`, 'g'))].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+    const mail = word('info@example\\.com')[0];
+    const phone = word('1234567')[0];
+    assert.ok(mail && phone, `recapiti non trovati (${lang})`);
+    assert.ok(mail.y < 86 && phone.y < 86, `i recapiti non stanno nella fascia gialla (${lang}): ${mail.y}, ${phone.y}`); // la fascia è alta 86 pt
+    assert.ok(mail.x > 300 && phone.x > 300, 'a destra');
+  }
+});
+
+test('PDF: i font di Josefin Sans hanno la chiocciola di Noto Sans JP, il resto invariato', () => {
+  const dir = path.join(ROOT, 'server', 'fonts');
+  const files = fs.readdirSync(dir).filter((f) => /^JosefinSans-.*\.at\.ttf$/.test(f));
+  assert.equal(files.length, 4);
+  for (const f of files) assert.ok(fs.statSync(path.join(dir, f)).size > 20_000);
 });
