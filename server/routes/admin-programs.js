@@ -112,7 +112,7 @@ export function adminProgramsRouter(app) {
     if (values.agency && !account) computed.errors.unshift('L’azienda scelta non è tra i partner approvati.');
     if (req.body.action === 'pdf' && !computed.errors.length) {
       const name = (values.name || 'agenzia').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agenzia';
-      return sendPdf(res, await renderGuideQuotePdf(app, values, computed), `preventivo-${name}.pdf`);
+      return sendPdf(res, await renderGuideQuotePdf(app, values, computed), `preventivo-${name}.pdf`, { download: true });
     }
     send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors }), computed.errors.length ? 400 : 200);
   });

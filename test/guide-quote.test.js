@@ -117,7 +117,7 @@ test('Pannello: pagina del preventivo (solo da loggati), calcolo e scarico del P
     const pdf = await post({ ...BODY, action: 'pdf' });
     assert.equal(pdf.status, 200);
     assert.equal(pdf.headers.get('content-type'), 'application/pdf');
-    assert.match(pdf.headers.get('content-disposition'), /preventivo-agenzia-cinzia\.pdf/);
+    assert.match(pdf.headers.get('content-disposition'), /^attachment; filename="preventivo-agenzia-cinzia\.pdf"/, 'si scarica direttamente: un lettore PDF nel browser rifarebbe la richiesta con un GET');
     assert.ok(isPdf(Buffer.from(await pdf.arrayBuffer())));
   } finally {
     s.close();

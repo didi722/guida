@@ -5,8 +5,10 @@ import { actorOf } from './team.js';
 export const send = (res, view, status = 200) => res.status(status).type('html').send(String(view));
 
 /** Risposta con un PDF (aperto nel browser, mai in cache: contiene dati personali). */
-export function sendPdf(res, buffer, filename) {
-  res.status(200).set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${String(filename).replace(/[^A-Za-z0-9._-]/g, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(buffer);
+/** `download`: il file si scarica e basta (serve a chi lo chiede con un modulo POST: il lettore PDF del browser lo richiederebbe di nuovo con un GET e fallirebbe). */
+/** `download`: il file si scarica e basta (serve a chi lo chiede con un modulo POST: il lettore PDF del browser lo richiederebbe di nuovo con un GET e fallirebbe). */
+export function sendPdf(res, buffer, filename, { download = false } = {}) {
+  res.status(200).set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="${String(filename).replace(/[^A-Za-z0-9._-]/g, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(buffer);
 }
 
 const WEEK = 7 * 24 * 3600;
