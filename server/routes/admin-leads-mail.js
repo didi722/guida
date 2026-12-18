@@ -65,7 +65,7 @@ export function adminLeadsMailRouter(app) {
   /** La pagina Email: coda, storico, mittente e impostazioni. `over` porta ciò che si stava scrivendo in un modulo rifiutato. */
   const mailView = (req, res, { error = '', settings = {}, status = 200 } = {}) =>
     send(res, mailPage(ctxOf(req), {
-      queue: queueWithTimes(), history: recentEmails(db, 100), settings: { ...sendSettings(db), ...settings }, sender: senderOf(app), notifyTo: app.cfg.mail.notifyTo, sentToday: sentOn(db, nowRome().date),
+      queue: queueWithTimes(), history: recentEmails(db, 100), settings: sendSettings(db), sentToday: sentOn(db, nowRome().date),
       flash: error ? '' : flash(req), error,
     }), status);
   r.get('/leads/mail', (req, res) => mailView(req, res, { error: ERR[String(req.query.err ?? '')] ?? '' }));
@@ -79,21 +79,21 @@ export function adminLeadsMailRouter(app) {
   });
   r.post('/leads/mail/settings', form, (req, res) => {
     const out = saveSendSettings(db, req.body);
-    if (out.error) return mailView(req, res, { error: out.error, settings: { ...req.body, signature: String(req.body.signature ?? '') }, status: 400 });
-    res.redirect(303, '/admin/leads/mail?ok=settings');
+    if (out.error) return settingsView(req, res, { error: out.error, settings: { ...req.body, signature: String(req.body.signature ?? '') }, status: 400 });
+    res.redirect(303, '/admin/leads/templates?s=settings&ok=settings');
   });
   // da quale indirizzo partono le email commerciali, e una prova per vedere che il server di posta lo accetti
   r.post('/leads/mail/sender', form, (req, res) => {
     const out = saveSender(db, req.body);
-    if (out.error) return mailView(req, res, { error: out.error, settings: { fromEmail: req.body.fromEmail, fromName: req.body.fromName, replyTo: req.body.replyTo, bcc: req.body.bcc }, status: 400 });
-    res.redirect(303, '/admin/leads/mail?ok=sender#mittente');
+    if (out.error) return settingsView(req, res, { error: out.error, settings: { fromEmail: req.body.fromEmail, fromName: req.body.fromName, replyTo: req.body.replyTo, bcc: req.body.bcc }, status: 400 });
+    res.redirect(303, '/admin/leads/templates?s=settings&ok=sender#mittente');
   });
   r.post('/leads/mail/sender-test', form, async (req, res) => {
     const to = cleanText(req.body.to, 254).toLowerCase();
-    if (!isEmail(to)) return mailView(req, res, { error: 'Scrivi un indirizzo email valido a cui mandare la prova.', status: 400 });
+    if (!isEmail(to)) return settingsView(req, res, { error: 'Scrivi un indirizzo email valido a cui mandare la prova.', status: 400 });
     const out = await app.leads.testSender(to);
-    if (!out.ok) return mailView(req, res, { error: `La prova non è partita da ${out.from}. Il server di posta dice: ${out.error}`, status: 502 });
-    res.redirect(303, '/admin/leads/mail?ok=senderTest#mittente');
+    if (!out.ok) return settingsView(req, res, { error: `La prova non è partita da ${out.from}. Il server di posta dice: ${out.error}`, status: 502 });
+    res.redirect(303, '/admin/leads/templates?s=settings&ok=senderTest#mittente');
   });
   r.post('/leads/mail/:id/cancel', form, (req, res) => {
     cancelEmail(db, Number(req.params.id));
@@ -107,15 +107,16 @@ export function adminLeadsMailRouter(app) {
     const vars = variablesFor(app, { id: 0, company: 'Agenzia di prova', lang }, { name: 'Anna Rossi' }, lang);
     return { subject: fillTemplate(t.subject, vars), body: fillTemplate(t.body, vars) };
   };
-  const templatesView = (req, res, { key, lang, error = '', status = 200, shown = null }) => {
+  const templatesView = (req, res, { key, lang, error = '', status = 200, shown = null, view = 'text', settings = {} }) => {
     const all = templates(db);
     if (shown) all[key][lang] = { ...all[key][lang], ...shown }; // il testo che si stava scrivendo, se il salvataggio è stato rifiutato
-    send(res, templatesPage(ctxOf(req), { templates: all, key, lang, sample: sample(key, lang), flash: error ? '' : flash(req), error }), status);
+    send(res, templatesPage(ctxOf(req), { templates: all, key, lang, sample: sample(key, lang), view, settings: { ...sendSettings(db), ...settings }, sender: senderOf(app), notifyTo: app.cfg.mail.notifyTo, flash: error ? '' : flash(req), error }), status);
   };
+  const settingsView = (req, res, o) => templatesView(req, res, { key: 'presentation', lang: 'it', view: 'settings', ...o });
   r.get('/leads/templates', (req, res) => {
     const key = EDITABLE_KEYS.includes(req.query.key) ? req.query.key : 'presentation';
     const lang = LANGS.includes(req.query.lang) ? req.query.lang : 'it';
-    templatesView(req, res, { key, lang });
+    templatesView(req, res, { key, lang, view: req.query.s === 'settings' ? 'settings' : 'text' });
   });
   r.post('/leads/templates', form, async (req, res) => {
     const key = EDITABLE_KEYS.includes(req.body.key) ? req.body.key : 'presentation';
