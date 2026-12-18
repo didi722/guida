@@ -128,7 +128,9 @@ export function adminProgramsRouter(app) {
     if (!values.blockSeries) values.blockSeries = crypto.randomBytes(6).toString('hex');
     let blocked = null;
     let published = null;
-    if (!computed.errors.length) {
+    const action = String(req.body.action ?? '');
+    // «Rivedi preventivo» mostra solo il riepilogo; è «Crea preventivo» a bloccare le ore, mostrare la proposta all'agenzia, avvisarla e scaricare il PDF
+    if (!computed.errors.length && action === 'create') {
       // «mostra all'agenzia»: il preventivo diventa una proposta di programma nella sua area (Da fare), da accettare o rifiutare
       if (values.publish) {
         const out = publishQuoteAsProgram(app, { series: values.blockSeries, account, data: values, computed });
@@ -161,18 +163,20 @@ export function adminProgramsRouter(app) {
     }
     // «L'agenzia ha accettato»: i servizi diventano prenotazioni dell'agenzia (confermate, con le condizioni di annullo di sempre)
     let accepted = null;
-    if (req.body.action === 'accept' && !computed.errors.length) {
+    if (action === 'accept' && !computed.errors.length) {
       accepted = acceptQuoteAsBookings(app, { series: values.blockSeries, account, data: values, computed });
       if (!accepted.ok) return send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed, errors: accepted.errors, blocked, published }), 400);
       if (values.sendMail && accepted.created.length) for (const b of accepted.created) await sendBookingConfirmed(app, b);
       published = null;
       blocked = null;
     }
-    if (req.body.action === 'pdf' && !computed.errors.length) {
+    // il PDF resta nella pagina del riepilogo (con il pulsante per scaricarlo): così vedi anche cosa è successo (ore bloccate, proposta, email)
+    let created = null;
+    if (action === 'create' && !computed.errors.length) {
       const name = (values.name || 'agenzia').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agenzia';
-      return sendPdf(res, await renderGuideQuotePdf(app, values, computed), `preventivo-${name}.pdf`, { download: true });
+      created = { file: `preventivo-${name}.pdf`, b64: Buffer.from(await renderGuideQuotePdf(app, values, computed)).toString('base64') };
     }
-    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors, blocked, published, accepted, conflicts }), computed.errors.length ? 400 : 200);
+    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors, blocked, published, accepted, conflicts, created }), computed.errors.length ? 400 : 200);
   });
 
   r.post('/programs', form, (req, res) => {

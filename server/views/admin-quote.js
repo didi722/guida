@@ -4,6 +4,7 @@ import { LANGS, LANG_META } from '../langs.js';
 import { HOUR_STEP, MAX_HOURS, SERVICES } from '../rates.js';
 import { MAX_EXTRAS, MAX_ROWS, quoteNo } from '../guideQuote.js';
 import { formatMoney } from '../util.js';
+import { fmtDate } from '../time.js';
 import { adminLayout } from './admin.js';
 
 const SERVICE_NAME = { guide: 'Guida', assistant: 'Assistente in loco', leader: 'Tour leader', meetgreet: 'Meet & greet' };
@@ -15,7 +16,7 @@ const hoursText = (h) => String(h).replace('.', ',');
 /**
  * @param {object} o agencies (elenco), values (i campi del modulo già puliti), computed (risultato di computeQuote o null), errors, rowsShown
  */
-export function guideQuotePage(ctx, { agencies, values, computed = null, errors = [], blocked = null, published = null, accepted = null, conflicts = {} }) {
+export function guideQuotePage(ctx, { agencies, values, computed = null, errors = [], blocked = null, published = null, accepted = null, conflicts = {}, created = null }) {
   const v = values;
   const rows = Array.from({ length: MAX_ROWS }, (_, i) => v.rows[i] ?? { date: '', start: '', service: 'guide', hours: '', desc: '', price: '' });
   const extras = Array.from({ length: MAX_EXTRAS }, (_, i) => v.extras[i] ?? { desc: '', price: '' });
@@ -23,13 +24,14 @@ export function guideQuotePage(ctx, { agencies, values, computed = null, errors 
   const result = (i) => computed?.rows.find((r) => r.no === i + 1 && r.ok);
   const body = html`
 <p class="back-link"><a href="/admin/programs">← Programmi</a></p>
-<p class="muted">Una richiesta arrivata per email: scegli i servizi, il sito calcola il prezzo dal tuo listino agenzie (festivi, notturno e auricolari compresi) e scarichi il PDF con il dettaglio dei costi, da allegare alla tua risposta. Non invia nulla e non salva nulla.</p>
+<p class="muted">Una richiesta arrivata per email: scegli i servizi, il sito calcola il prezzo dal tuo listino agenzie (festivi, notturno e auricolari compresi) poi premi <strong>Rivedi preventivo</strong> per il riepilogo e <strong>Crea preventivo</strong> per scaricare il PDF con il dettaglio dei costi, da allegare alla tua risposta. Solo quando lo crei si bloccano le ore e il preventivo compare all’agenzia (se hai messo le spunte).</p>
 ${errors.length ? html`<div class="notice notice-error" role="alert"><ul class="plain">${errors.map((e) => html`<li>${e}</li>`)}</ul></div>` : ''}
+${created ? html`<div class="notice notice-ok" role="status" id="creato"><strong>Preventivo ${quoteNo(v.blockSeries) || ''} creato.</strong> Il PDF si scarica da solo: se non parte, <a download="${created.file}" href="data:application/pdf;base64,${created.b64}" data-auto-download>scaricalo qui</a>.</div>` : ''}
 ${Object.keys(conflicts).length ? html`<div class="notice notice-err" role="alert"><strong>Attenzione: alcune ore sono già occupate nella tua agenda.</strong><ul class="plain">${Object.entries(conflicts).map(([no, list]) => html`<li>Riga ${no}: ${list.join('; ')}</li>`)}</ul></div>` : ''}
 ${accepted ? html`<div class="notice notice-ok" role="status">Preventivo accettato: ${accepted.created.length ? html`${accepted.group ? html`creato il pacchetto <strong>${accepted.group.ref}</strong> con ${accepted.created.length} servizi` : 'creata 1 prenotazione'} per l’agenzia (${accepted.created.map((b) => html`<a href="/admin/bookings/${b.id}">${b.ref}</a>`).reduce((a, x) => (a === null ? x : html`${a}, ${x}`), null)})` : 'le prenotazioni c’erano già'}, confermate e visibili nella sua area. Valgono le condizioni di annullo di sempre.</div>` : ''}
 ${published ? html`<div class="notice ${published.kept ? 'notice-err' : 'notice-ok'}" role="status">${published.kept ? html`La proposta ${published.ref} è già stata ${published.status === 'declined' ? 'rifiutata' : published.status === 'closed' ? 'chiusa' : 'accettata'} da ${published.company}: non l’ho modificata.` : html`<a href="/admin/programs/${published.id}">Proposta ${published.ref}</a> visibile a ${published.company} nella sua area partner, tra le cose da fare, con i pulsanti per accettarla o rifiutarla. ${published.mailed ? html`<strong>Le ho mandato l’email</strong> con il link per rispondere.` : published.alreadyMailed ? html`L’avevo già avvisata per email: non la rimando.` : published.mailFailed ? html`<strong>L’email non è partita</strong> (controlla le impostazioni SMTP): avvisala tu o riprova dalla pagina della proposta.` : html`Non le ho mandato nessuna email (puoi farlo dalla pagina della proposta o con la spunta «Avvisa l’agenzia»).`} Due giorni prima della scadenza le arriva un promemoria, se era stata avvisata.`}</div>` : ''}
 ${blocked ? html`<div class="notice ${blocked.over ? 'notice-err' : 'notice-ok'}" role="status">${blocked.days} ${blocked.days === 1 ? 'servizio bloccato' : 'servizi bloccati'} nelle tue disponibilità${blocked.until ? ` fino al ${blocked.until.split('-').reverse().join('/')}: dopo quella data si liberano da soli` : ''} (in Agenda ${blocked.hold ? 'li vedi nel programma' : 'li trovi come «Preventivo»'}).${blocked.over ? ' Attenzione: in alcuni di questi orari hai già prenotazioni.' : ''}</div>` : ''}
-<form method="post" action="/admin/quote" class="card pad form" data-quote-form>
+<form method="post" action="/admin/quote#riepilogo" class="card pad form" data-quote-form>
   <input type="hidden" name="blockSeries" data-series value="${v.blockSeries ?? ''}">
   <h2>A chi</h2>
   ${quoteNo(v.blockSeries) ? html`<p class="small muted">Preventivo n. <strong>${quoteNo(v.blockSeries)}</strong> (generato dal sito: compare nel PDF e nelle prenotazioni)</p>` : ''}
@@ -65,7 +67,8 @@ ${blocked ? html`<div class="notice ${blocked.over ? 'notice-err' : 'notice-ok'}
   <label class="check"><input type="checkbox" name="notifyAgency" value="1" ${v.notifyAgency ? raw('checked') : ''}> <span><strong>Avvisa l’agenzia per email</strong></span></label>
   <label class="check"><input type="checkbox" name="block" value="1" ${v.block ? raw('checked') : ''}> <span><strong>Blocca queste ore nelle mie disponibilità</strong></span></label>
   <div class="card pad quote-total"><span class="label">Totale</span> <strong class="num" data-total>${computed ? eur(computed.totalCents) : '—'}</strong></div>
-  <div class="btn-row"><button class="btn btn-outline" type="submit" name="action" value="calc">Calcola</button><button class="btn btn-gold" type="submit" name="action" value="pdf">Scarica il PDF</button></div>
+  ${computed ? summary(v, computed, conflicts) : ''}
+  <div class="btn-row"><button class="btn ${computed ? 'btn-outline' : 'btn-gold'}" type="submit" name="action" value="review">Rivedi preventivo</button>${computed ? html`<button class="btn btn-gold" type="submit" name="action" value="create" data-create>Crea preventivo</button>` : ''}</div>
   <div class="card pad quote-accept">
     <p class="small muted"><strong>L’agenzia ha accettato il preventivo</strong> (al telefono, per email…)? Ogni servizio diventa una <strong>prenotazione dell’agenzia</strong>, confermata, con il prezzo del preventivo e le <strong>condizioni di annullo di sempre</strong>; la trova nella sua area, in Prenotazioni. Serve l’azienda cliente e l’orario di inizio di ogni riga. Le «altre voci» si sommano alla prima prenotazione. Il blocco delle ore e la proposta all’agenzia, se c’erano, non servono più e si tolgono.</p>
     <label class="check"><input type="checkbox" name="sendMail" value="1"> Manda all’agenzia la conferma per email</label>
@@ -73,4 +76,27 @@ ${blocked ? html`<div class="notice ${blocked.over ? 'notice-err' : 'notice-ok'}
   </div>
 </form>`;
   return adminLayout(ctx, { title: 'Preventivo per un’agenzia', active: '/admin/programs', body, scripts: `<script src="/js/admin-quote.js?v=${ctx.app.assetVersion}" defer></script>` });
+}
+
+
+/** Il riepilogo prima di creare il preventivo: servizi, prezzi, note e cosa succede quando lo crei. */
+function summary(v, computed, conflicts) {
+  const rows = computed.rows.filter((r) => r.ok);
+  const effects = [
+    'si scarica il PDF',
+    v.publish ? html`compare all’agenzia come proposta da accettare o rifiutare` : '',
+    v.publish && v.notifyAgency ? 'l’agenzia riceve l’email (una volta sola)' : '',
+    v.block ? html`le ore dei servizi si bloccano nelle tue disponibilità${v.validUntil ? ` fino al ${fmtDate(v.validUntil, 'it', 'date')}` : ''}` : '',
+  ].filter(Boolean);
+  return html`<section class="card pad quote-summary" id="riepilogo">
+    <h2>Riepilogo${quoteNo(v.blockSeries) ? html` <span class="muted small">· ${quoteNo(v.blockSeries)}</span>` : ''}</h2>
+    <p class="small muted">${v.name || 'Senza intestatario'}${v.contact ? ` · ${v.contact}` : ''}${v.clientRef ? ` · ${v.clientRef}` : ''}${v.validUntil ? ` · valido fino al ${fmtDate(v.validUntil, 'it', 'date')}` : ''}</p>
+    <ul class="plain quote-summary-list">
+      ${rows.map((r) => html`<li><div><strong>${fmtDate(r.date, 'it', 'short')} · ${r.start ? r.start : 'tutto il giorno'} · ${SERVICE_NAME[r.service]}, ${hoursText(r.hoursNum)} h</strong>${r.desc ? html`<br><span class="small">${r.desc}</span>` : ''}${r.lines.length > 1 ? html`<br><span class="small muted">${r.lines.map((l) => `${l.label}: ${l.waived ? 'abbuonato' : eur(l.cents)}`).join(' · ')}</span>` : ''}${conflicts[r.no] ? html`<br><span class="small field-error">⚠ Già occupato: ${conflicts[r.no].join('; ')}</span>` : ''}</div><strong class="num">${eur(r.totalCents)}</strong></li>`)}
+      ${computed.extras.filter((x) => x.ok).map((x) => html`<li><div>${x.desc}</div><strong class="num">${eur(x.cents)}</strong></li>`)}
+    </ul>
+    <p class="quote-summary-total"><span class="label">Totale</span> <strong class="num">${eur(computed.totalCents)}</strong></p>
+    ${v.notes ? html`<p class="small muted" style="white-space:pre-line">${v.notes}</p>` : ''}
+    <p class="small"><strong>Premendo «Crea preventivo»:</strong> ${effects.map((e, i) => html`${i ? '; ' : ''}${e}`)}.</p>
+  </section>`;
 }

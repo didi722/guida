@@ -1405,3 +1405,9 @@ ol.info-list { list-style: decimal; }
 .quote-accept { margin-top: 1.5rem; display: grid; gap: 1rem; }
 .quote-accept > * { margin: 0; }
 .quote-accept .btn { justify-self: start; }
+
+.quote-summary { margin-top: 1.5rem; display: grid; gap: 1rem; }
+.quote-summary > * { margin: 0; }
+.quote-summary-list { display: grid; gap: .9rem; }
+.quote-summary-list li { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .9rem; border-bottom: 1px solid var(--line, #e7e0d0); }
+.quote-summary-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.15rem; }

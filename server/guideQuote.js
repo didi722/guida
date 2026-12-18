@@ -148,10 +148,13 @@ export async function renderGuideQuotePdf(app, data, computed) {
   doc.y += 6;
   doc.font('R').fontSize(9).fillColor(C.bronze).text(fold(String(data.name ? t('gq.for', { name: data.name }) : t('quote.title')).toUpperCase()), PAGE.m, doc.y, { width: CW, characterSpacing: 1.6 });
   doc.y += 10;
-  doc.font('B').fontSize(26).fillColor(C.ink).text(fold(t('quote.heading')), PAGE.m, doc.y, { width: CW, lineGap: 2 });
   if (data.clientRef) {
+    // il riferimento pratica è il titolo; «Servizi a Venezia» sta sotto, in oro e più piccolo
+    doc.font('B').fontSize(26).fillColor(C.ink).text(fold(data.clientRef), PAGE.m, doc.y, { width: CW, lineGap: 2 });
     doc.y += 8;
-    doc.font('B').fontSize(13).fillColor(C.bronze).text(fold(data.clientRef), PAGE.m, doc.y, { width: CW });
+    doc.font('B').fontSize(14).fillColor(C.bronze).text(fold(t('quote.heading')), PAGE.m, doc.y, { width: CW });
+  } else {
+    doc.font('B').fontSize(26).fillColor(C.ink).text(fold(t('quote.heading')), PAGE.m, doc.y, { width: CW, lineGap: 2 });
   }
   if (data.contact) {
     doc.y += 8;
