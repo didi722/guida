@@ -4,7 +4,7 @@ import { quoteNo } from './quoteNo.js';
 import { partnerTerms, SERVICES, MAX_HOURS, HOUR_STEP } from './rates.js';
 import { PAGE, CW, COLORS, createDoc, ensure, finishDoc, fold, keyValueRows } from './pdf.js';
 import { makeT } from './i18n.js';
-import { normLang } from './langs.js';
+import { LANGS, LANG_META, normLang } from './langs.js';
 import { addDays, fmtDate, fromMin, isDate, isTime, nowRome, toMin } from './time.js';
 import { cleanText, formatMoney, parseEuros } from './util.js';
 
@@ -31,11 +31,11 @@ export function resolveNotes(text, validUntil) {
 /** Il modulo → dati puliti; le righe senza data né servizio né prezzo sono vuote e si ignorano. */
 export function parseQuoteForm(body = {}, { nowMs = Date.now() } = {}) {
   const col = (k) => arr(body[k]);
-  const [dates, starts, services, hours, descs, prices] = ['r_date', 'r_start', 'r_service', 'r_hours', 'r_desc', 'r_price'].map(col);
+  const [dates, starts, services, hours, descs, prices, tlangs] = ['r_date', 'r_start', 'r_service', 'r_hours', 'r_desc', 'r_price', 'r_tlang'].map(col);
   const n = Math.min(MAX_ROWS, Math.max(dates.length, services.length, descs.length));
   const rows = [];
   for (let i = 0; i < n; i++) {
-    const row = { date: (dates[i] ?? '').trim(), start: (starts[i] ?? '').trim(), service: services[i] ?? 'guide', hours: (hours[i] ?? '').trim(), desc: cleanText(descs[i], 300), price: (prices[i] ?? '').trim() };
+    const row = { date: (dates[i] ?? '').trim(), start: (starts[i] ?? '').trim(), service: services[i] ?? 'guide', hours: (hours[i] ?? '').trim(), tlang: LANGS.includes(tlangs[i]) ? tlangs[i] : '', desc: cleanText(descs[i], 300), price: (prices[i] ?? '').trim() };
     const waive = arr(body[`w_${i}`]).filter((k) => WAIVABLE.includes(k));
     rows.push({ ...row, waive, empty: !row.date && !row.desc && !row.price && !row.hours });
   }
@@ -85,6 +85,7 @@ export function computeQuote(app, data, account = null) {
     if (!(h >= 0.5 && h <= MAX_HOURS && Math.round(h / HOUR_STEP) * HOUR_STEP === h)) { errors.push(`Riga ${no}: scrivi le ore (fino a ${MAX_HOURS}, a passi di mezz’ora).`); return out; }
     if (r.start && !isTime(r.start)) { errors.push(`Riga ${no}: l’orario non è valido (per esempio 09:30).`); return out; }
     out.hoursNum = h;
+    out.tlang = r.tlang || data.lang; // la lingua in cui si svolge il servizio (di partenza quella del PDF)
     const override = r.price === '' ? null : parseEuros(r.price);
     if (r.price !== '' && override == null) { errors.push(`Riga ${no}: il prezzo concordato non è un importo.`); return out; }
     const q = app.rates.quote({ service: r.service, channel: 'b2b', hours: h, date: r.date, time: r.start || null, pax: data.pax || 1, discountPercent: terms });
@@ -184,7 +185,7 @@ export async function renderGuideQuotePdf(app, data, computed) {
   head();
   const money = (c) => formatMoney(c, lang);
   for (const r of computed.rows.filter((x) => x.ok)) {
-    const name = `${t(`hourly.s.${r.service}`)} · ${hoursLabel(t, lang, r.hoursNum)}`;
+    const name = `${t(`hourly.s.${r.service}`)} · ${hoursLabel(t, lang, r.hoursNum)} · ${LANG_META[r.tlang || lang].name}`;
     doc.font('B').fontSize(11);
     const hName = doc.heightOfString(fold(name), { width: whatW });
     doc.font('R').fontSize(9.5);
