@@ -16,6 +16,7 @@ import { INVITE_DAYS } from './partnerInvites.js';
 import { vatLabel } from './vat.js';
 import { TEAM_INVITE_DAYS } from './team.js';
 import { brandOf } from './agencyDocs.js';
+import { programNo } from './quoteNo.js';
 import { clientView } from './quotes.js';
 import { meetingOf, themeText } from './choices.js';
 import { bookingPeople, bookingPeopleShort, partyExtra, partyOfBooking, peopleShort } from './party.js';
@@ -1242,6 +1243,11 @@ const PG = {
     proposalIntro: 'ecco la proposta di programma che ho preparato per te.',
     expiringSubject: (ref, date) => `Promemoria: la proposta ${ref} scade il ${date}`,
     expiringIntro: (date) => `la proposta di programma che ti ho mandato scade il ${date}: se ti interessa, accettala o rifiutala dal link qui sotto. Dopo quella data le date non sono più trattenute per voi.`,
+    quoteSubject: (no) => `Il tuo preventivo per i servizi a Venezia (${no})`,
+    quoteIntro: 'ecco il preventivo che ho preparato per te: in allegato trovi il PDF.',
+    quoteExpiringSubject: (no, date) => `Promemoria: il preventivo ${no} scade il ${date}`,
+    quoteExpiringIntro: (date) => `il preventivo che ti ho mandato è valido fino al ${date}: se ti interessa, accettalo o rifiutalo dal link qui sotto. Dopo quella data non posso più garantire la disponibilità.`,
+    quoteCta: 'Vedi e accetta il preventivo',
     acceptedSubject: (ref) => `Proposta accettata ${ref}: manca solo l’acconto`,
     acceptedIntro: (amount) => `grazie per aver accettato la proposta! Per confermare il programma serve l’acconto di ${amount}.`,
     acceptedNoOnline: 'Ti scrivo a breve con le indicazioni per versarlo.',
@@ -1267,6 +1273,11 @@ const PG = {
     proposalIntro: 'here is the programme proposal I have prepared for you.',
     expiringSubject: (ref, date) => `Reminder: proposal ${ref} expires on ${date}`,
     expiringIntro: (date) => `the programme proposal I sent you expires on ${date}: if you are interested, please accept or decline it from the link below. After that date the dates are no longer held for you.`,
+    quoteSubject: (no) => `Your quote for services in Venice (${no})`,
+    quoteIntro: 'here is the quote I have prepared for you: the PDF is attached.',
+    quoteExpiringSubject: (no, date) => `Reminder: quote ${no} expires on ${date}`,
+    quoteExpiringIntro: (date) => `the quote I sent you is valid until ${date}: if you are interested, please accept or decline it from the link below. After that date I can no longer guarantee availability.`,
+    quoteCta: 'View and accept the quote',
     acceptedSubject: (ref) => `Proposal accepted ${ref}: only the deposit is missing`,
     acceptedIntro: (amount) => `thank you for accepting the proposal! To confirm the programme a deposit of ${amount} is needed.`,
     acceptedNoOnline: 'I will write shortly with the instructions to pay it.',
@@ -1292,6 +1303,11 @@ const PG = {
     proposalIntro: 'aquí tienes la propuesta de programa que he preparado para ti.',
     expiringSubject: (ref, date) => `Recordatorio: la propuesta ${ref} caduca el ${date}`,
     expiringIntro: (date) => `la propuesta de programa que te envié caduca el ${date}: si te interesa, acéptala o recházala desde el enlace de abajo. Pasada esa fecha, las fechas dejan de estar reservadas para ti.`,
+    quoteSubject: (no) => `Tu presupuesto de servicios en Venecia (${no})`,
+    quoteIntro: 'aquí tienes el presupuesto que he preparado para ti: el PDF va adjunto.',
+    quoteExpiringSubject: (no, date) => `Recordatorio: el presupuesto ${no} caduca el ${date}`,
+    quoteExpiringIntro: (date) => `el presupuesto que te envié es válido hasta el ${date}: si te interesa, acéptalo o recházalo desde el enlace de abajo. Pasada esa fecha ya no puedo garantizar la disponibilidad.`,
+    quoteCta: 'Ver y aceptar el presupuesto',
     acceptedSubject: (ref) => `Propuesta aceptada ${ref}: solo falta el anticipo`,
     acceptedIntro: (amount) => `¡gracias por aceptar la propuesta! Para confirmar el programa hace falta un anticipo de ${amount}.`,
     acceptedNoOnline: 'Te escribiré en breve con las indicaciones para abonarlo.',
@@ -1317,6 +1333,11 @@ const PG = {
     proposalIntro: 'ご依頼をもとに作成した、プログラムのご提案をお送りします。',
     expiringSubject: (ref, date) => `リマインダー：ご提案 ${ref} は ${date} までです`,
     expiringIntro: (date) => `お送りしたプログラムのご提案は ${date} までです。ご検討の場合は、下のリンクからご承諾またはお断りください。期限後は日程の確保が解除されます。`,
+    quoteSubject: (no) => `ヴェネツィアでのサービスのお見積り（${no}）`,
+    quoteIntro: 'ご依頼をもとに作成したお見積りをお送りします。PDFを添付しています。',
+    quoteExpiringSubject: (no, date) => `リマインダー：お見積り ${no} は ${date} までです`,
+    quoteExpiringIntro: (date) => `お送りしたお見積りは ${date} まで有効です。ご検討の場合は、下のリンクからご承諾またはお断りください。期限後は空き状況をお約束できません。`,
+    quoteCta: 'お見積りを確認して承諾する',
     acceptedSubject: (ref) => `ご提案を承諾いただきました ${ref}：あとは手付金のみです`,
     acceptedIntro: (amount) => `ご提案を承諾いただき、ありがとうございます。プログラムを確定するには、${amount}の手付金が必要です。`,
     acceptedNoOnline: 'お支払い方法について、まもなくご連絡します。',
@@ -1402,14 +1423,24 @@ export async function sendProgramReceived(app, p) {
 export async function sendProposalEmail(app, p) {
   const lang = normLang(p.lang);
   const tr = PG[lang];
+  const quote = !!p.quote_series; // la proposta nata da un preventivo della guida: per l'agenzia è «il preventivo» (PV-…), col suo PDF
+  const intro = quote ? tr.quoteIntro : tr.proposalIntro;
+  const cta = quote ? tr.quoteCta : tr.cta;
   return app.mail.send({
     to: p.email,
-    subject: tr.proposalSubject(p.ref),
-    text: programText(app, p, lang, tr.proposalIntro, { days: true, links: [[programUrl(app, p), tr.cta]] }),
-    html: String(layout(app, lang, programBody(app, p, lang, tr.proposalIntro, { days: true, buttons: [[programUrl(app, p), tr.cta]] }))),
-    attachments: await proposalAttachments(app, p, lang),
+    subject: quote ? tr.quoteSubject(programNo(p)) : tr.proposalSubject(p.ref),
+    text: programText(app, p, lang, intro, { days: true, links: [[programUrl(app, p), cta]] }),
+    html: String(layout(app, lang, programBody(app, p, lang, intro, { days: true, buttons: [[programUrl(app, p), cta]] }))),
+    attachments: quote ? await quotePdfAttachment(app, p) : await proposalAttachments(app, p, lang),
     replyTo: app.cfg.mail.notifyTo || undefined,
   });
+}
+
+/** Il PDF del preventivo della guida (quello che ha scaricato lei), da allegare alla proposta che ne nasce. */
+export async function quotePdfAttachment(app, p) {
+  if (!p.quote_json) return [];
+  const { data, computed } = JSON.parse(p.quote_json);
+  return pdfAttachment(`preventivo-${programNo(p)}.pdf`, (m) => m.renderGuideQuotePdf(app, data, computed), 'preventivo', './guideQuote.js');
 }
 
 /** All'agenzia: la proposta sta per scadere (una volta sola, due giorni prima). */
@@ -1417,12 +1448,14 @@ export async function sendProposalExpiring(app, p) {
   const lang = normLang(p.lang);
   const tr = PG[lang];
   const date = fmtDate(p.valid_until, lang, 'date');
-  const intro = tr.expiringIntro(date);
+  const quote = !!p.quote_series;
+  const intro = quote ? tr.quoteExpiringIntro(date) : tr.expiringIntro(date);
+  const cta = quote ? tr.quoteCta : tr.cta;
   return app.mail.send({
     to: p.email,
-    subject: tr.expiringSubject(p.ref, date),
-    text: programText(app, p, lang, intro, { days: true, links: [[programUrl(app, p), tr.cta]] }),
-    html: String(layout(app, lang, programBody(app, p, lang, intro, { days: true, buttons: [[programUrl(app, p), tr.cta]] }))),
+    subject: quote ? tr.quoteExpiringSubject(programNo(p), date) : tr.expiringSubject(p.ref, date),
+    text: programText(app, p, lang, intro, { days: true, links: [[programUrl(app, p), cta]] }),
+    html: String(layout(app, lang, programBody(app, p, lang, intro, { days: true, buttons: [[programUrl(app, p), cta]] }))),
     replyTo: app.cfg.mail.notifyTo || undefined,
   });
 }
@@ -1459,22 +1492,50 @@ export async function sendProgramConfirmed(app, p) {
 export async function notifyGuideProgram(app, p, kind, text = '') {
   const to = app.cfg.mail.notifyTo;
   if (!to) return;
-  const label = { new: 'Nuova richiesta di programma', accepted: 'Proposta accettata (manca l’acconto)', confirmed: 'Programma confermato', deposit: 'Acconto incassato: programma confermato', message: 'Messaggio del cliente sul programma', declined: 'Proposta rifiutata' }[kind];
+  const quote = !!p.quote_series; // un preventivo (PV-…): per la guida e per l'agenzia è sempre «il preventivo»
+  const label = (quote
+    ? { message: 'Messaggio dell’agenzia sul preventivo', declined: 'Preventivo rifiutato' }
+    : { new: 'Nuova richiesta di programma', accepted: 'Proposta accettata (manca l’acconto)', confirmed: 'Programma confermato', deposit: 'Acconto incassato: programma confermato', message: 'Messaggio del cliente sul programma', declined: 'Proposta rifiutata' })[kind]
+    ?? { new: 'Nuova richiesta di programma', accepted: 'Proposta accettata (manca l’acconto)', confirmed: 'Programma confermato', deposit: 'Acconto incassato: programma confermato', message: 'Messaggio del cliente sul programma', declined: 'Proposta rifiutata' }[kind];
+  const no = programNo(p);
   const t = makeT('it');
   const interests = p.interests ? JSON.parse(p.interests).map((k) => t(`pg.int.${k}`)).join(', ') : '';
   const lines = [
-    `${label} ${p.ref}${p.channel === 'b2b' ? ' (B2B)' : ''}`,
+    `${label} ${no}${p.channel === 'b2b' ? ' (B2B)' : ''}`,
     `${p.name} <${p.email}>${p.phone ? ' · ' + p.phone : ''}${p.company ? ' · ' + p.company : ''}`,
     `Date: ${datesLabel(p, 'it')} · ${p.participants} persone${p.group_type ? ' · ' + t(`pg.group.${p.group_type}`) : ''}`,
     interests ? `Interessi: ${interests}` : null,
     p.budget ? `Budget: ${t(`pg.budget.${p.budget}`)}` : null,
-    p.total_cents ? `Totale proposta: ${formatMoney(p.total_cents, 'it', p.currency)}${p.deposit_cents ? ` · acconto ${formatMoney(p.deposit_cents, 'it', p.currency)}` : ''}` : null,
+    p.total_cents ? `Totale ${quote ? 'preventivo' : 'proposta'}: ${formatMoney(p.total_cents, 'it', p.currency)}${p.deposit_cents ? ` · acconto ${formatMoney(p.deposit_cents, 'it', p.currency)}` : ''}` : null,
     kind === 'new' && p.message ? `Messaggio: ${p.message}` : null,
     text ? `Messaggio: ${text}` : null,
     '',
-    `${app.cfg.baseUrl}/admin/programs/${p.id}`,
+    quote ? `${app.cfg.baseUrl}/admin/quotes/${p.quote_series}` : `${app.cfg.baseUrl}/admin/programs/${p.id}`,
   ].filter((x) => x !== null);
-  await app.mail.send({ to, subject: `${label}: ${p.name} (${p.ref})`, text: lines.join('\n'), replyTo: kind === 'message' || kind === 'new' ? p.email : undefined });
+  await app.mail.send({ to, subject: `${label}: ${p.name} (${no})`, text: lines.join('\n'), replyTo: kind === 'message' || kind === 'new' ? p.email : undefined });
+}
+
+/** Alla guida: l'agenzia ha accettato il preventivo dalla sua area e le prenotazioni sono già create. out: esito di acceptQuoteProgram. */
+export async function notifyGuideQuoteAccepted(app, p, out) {
+  const to = app.cfg.mail.notifyTo;
+  if (!to) return;
+  const no = programNo(p);
+  const bookings = out.group
+    ? app.db.prepare('SELECT * FROM bookings WHERE group_id = ? ORDER BY date, start_time').all(out.group.id)
+    : app.db.prepare('SELECT * FROM bookings WHERE ref = ?').all(out.ref ?? '');
+  const company = p.company || p.name;
+  const lines = [
+    `Preventivo accettato ${no} — ${company}`,
+    `${p.name} <${p.email}>${p.phone ? ' · ' + p.phone : ''}`,
+    p.client_ref ? `Rif. pratica: ${p.client_ref}` : null,
+    out.group ? `L’agenzia l’ha accettato dalla sua area: pacchetto ${out.group.ref} con ${bookings.length} servizi, prenotazioni confermate.` : `L’agenzia l’ha accettato dalla sua area: prenotazione ${out.ref ?? ''} confermata.`,
+    '',
+    ...bookings.map((b) => `${fmtDate(b.date, 'it', 'short')} · ${b.start_time}–${b.end_time} · ${app.content.tour(b.tour_slug)?.i18n.it.title ?? b.tour_slug} · ${formatMoney(bookingDue(b), 'it', b.currency)} (${b.ref})`),
+    `Totale: ${formatMoney(bookings.reduce((s, b) => s + bookingDue(b), 0), 'it', p.currency)}`,
+    '',
+    `${app.cfg.baseUrl}/admin/quotes/${p.quote_series}`,
+  ].filter((x) => x !== null);
+  await app.mail.send({ to, subject: `Preventivo accettato: ${company} — ${no}`, text: lines.join('\n') });
 }
 
 // ───────────── Fatture ─────────────

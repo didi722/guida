@@ -3,12 +3,13 @@ import { html, raw } from '../html.js';
 import { LANGS, LANG_META } from '../langs.js';
 import { HOUR_STEP, MAX_HOURS, SERVICES } from '../rates.js';
 import { MAX_EXTRAS, MAX_ROWS, quoteNo } from '../guideQuote.js';
-import { gqComputed, gqData, gqExpired, gqNumber } from '../guideQuoteStore.js';
+import { gqComputed, gqData, gqExpired, gqNumber, gqState } from '../guideQuoteStore.js';
 import { formatMoney } from '../util.js';
-import { fmtDate } from '../time.js';
+import { fmtDate, nowRome } from '../time.js';
 import { adminLayout } from './admin.js';
 
 const SERVICE_NAME = { guide: 'Guida', assistant: 'Assistente in loco', leader: 'Tour leader', meetgreet: 'Meet & greet' };
+const when = (iso) => (iso ? new Date(iso).toLocaleString('it-IT', { timeZone: 'Europe/Rome', dateStyle: 'short', timeStyle: 'short' }) : '');
 const eur = (c) => formatMoney(c, 'it');
 const sel = (c) => (c ? raw('selected') : '');
 const HOURS = Array.from({ length: MAX_HOURS / HOUR_STEP }, (_, i) => (i + 1) * HOUR_STEP);
@@ -30,7 +31,7 @@ ${errors.length ? html`<div class="notice notice-error" role="alert"><ul class="
 ${created ? html`<div class="notice notice-ok" role="status" id="creato"><strong>Preventivo <a href="/admin/quotes/${v.blockSeries}">${quoteNo(v.blockSeries) || ''}</a> creato.</strong> Il PDF si scarica da solo: se non parte, <a download="${created.file}" href="data:application/pdf;base64,${created.b64}" data-auto-download>scaricalo qui</a>.</div>` : ''}
 ${Object.keys(conflicts).length ? html`<div class="notice notice-err" role="alert"><strong>Attenzione: alcune ore sono già occupate nella tua agenda.</strong><ul class="plain">${Object.entries(conflicts).map(([no, list]) => html`<li>Riga ${no}: ${list.join('; ')}</li>`)}</ul></div>` : ''}
 ${accepted ? html`<div class="notice notice-ok" role="status">Preventivo accettato: ${accepted.created.length ? html`${accepted.group ? html`creato il pacchetto <strong>${accepted.group.ref}</strong> con ${accepted.created.length} servizi` : 'creata 1 prenotazione'} per l’agenzia (${accepted.created.map((b) => html`<a href="/admin/bookings/${b.id}">${b.ref}</a>`).reduce((a, x) => (a === null ? x : html`${a}, ${x}`), null)})` : 'le prenotazioni c’erano già'}, confermate e visibili nella sua area. Valgono le condizioni di annullo di sempre.</div>` : ''}
-${published ? html`<div class="notice ${published.kept ? 'notice-err' : 'notice-ok'}" role="status">${published.kept ? html`La proposta ${published.ref} è già stata ${published.status === 'declined' ? 'rifiutata' : published.status === 'closed' ? 'chiusa' : 'accettata'} da ${published.company}: non l’ho modificata.` : html`<a href="/admin/programs/${published.id}">Proposta ${published.ref}</a> visibile a ${published.company} nella sua area partner, tra le cose da fare, con i pulsanti per accettarla o rifiutarla. ${published.mailed ? html`<strong>Le ho mandato l’email</strong> con il link per rispondere.` : published.alreadyMailed ? html`L’avevo già avvisata per email: non la rimando.` : published.mailFailed ? html`<strong>L’email non è partita</strong> (controlla le impostazioni SMTP): avvisala tu o riprova dalla pagina della proposta.` : html`Non le ho mandato nessuna email (puoi farlo dalla pagina della proposta o con la spunta «Avvisa l’agenzia»).`} Due giorni prima della scadenza le arriva un promemoria, se era stata avvisata.`}</div>` : ''}
+${published ? html`<div class="notice ${published.kept || published.notBookable?.length ? 'notice-err' : 'notice-ok'}" role="status">${published.kept ? html`Il preventivo è già stato ${published.status === 'declined' ? 'rifiutato' : published.status === 'closed' ? 'chiuso' : 'accettato'} da ${published.company}: non l’ho modificato.` : html`Il preventivo <a href="/admin/quotes/${values.blockSeries}">${quoteNo(values.blockSeries)}</a> è visibile a ${published.company} nella sua area partner, tra le cose da fare, con i pulsanti per accettarlo o rifiutarlo. ${published.mailed ? html`<strong>Le ho mandato l’email</strong> con il link per rispondere.` : published.alreadyMailed ? html`L’avevo già avvisata per email: non la rimando.` : published.mailFailed ? html`<strong>L’email non è partita</strong> (controlla le impostazioni SMTP): rifai il preventivo con la spunta «Avvisa l’agenzia».` : html`Non le ho mandato nessuna email (rifai il preventivo con la spunta «Avvisa l’agenzia»).`} Due giorni prima della scadenza le arriva un promemoria, se era stata avvisata.${published.notBookable?.length ? html`<br><strong>Attenzione:</strong> l’agenzia lo vede ma <strong>non potrà accettarlo online</strong> finché non sistemi questo e rifai il preventivo: ${published.notBookable.join(' ')}` : ''}`}</div>` : ''}
 ${blocked ? html`<div class="notice ${blocked.over ? 'notice-err' : 'notice-ok'}" role="status">${blocked.days} ${blocked.days === 1 ? 'servizio bloccato' : 'servizi bloccati'} nelle tue disponibilità${blocked.until ? ` fino al ${blocked.until.split('-').reverse().join('/')}: dopo quella data si liberano da soli` : ''} (in Agenda li trovi come «Preventivo»; da «Preventivi creati» puoi mostrarli o toglierli quando vuoi).${blocked.over ? ' Attenzione: in alcuni di questi orari hai già prenotazioni.' : ''}</div>` : ''}
 <form method="post" action="/admin/quote#riepilogo" class="card pad form" data-quote-form>
   <input type="hidden" name="blockSeries" data-series value="${v.blockSeries ?? ''}">
@@ -105,29 +106,50 @@ export function summary(v, computed, conflicts = {}, { effects: showEffects = tr
 
 /** «Preventivi creati»: l'elenco, per riaprirli. */
 export function guideQuotesListPage(ctx, { quotes, flash = '' }) {
+  const today = nowRome().date;
   const body = html`
 <p class="back-link"><a href="/admin/programs">← Programmi</a> · <a href="/admin/quote">Nuovo preventivo</a></p>
 ${flash ? html`<div class="notice notice-ok" role="status">${flash}</div>` : ''}
-${quotes.length ? html`<div class="table-wrap card"><table class="table"><thead><tr><th>Numero</th><th>Per</th><th>Valido fino al</th><th class="num">Totale</th><th>In agenda</th><th></th></tr></thead><tbody>
-${quotes.map((q) => html`<tr><td><a href="/admin/quotes/${q.series}">${gqNumber(q)}</a>${q.client_ref ? html`<br><small class="muted">${q.client_ref}</small>` : ''}</td><td>${q.company || q.name || '—'}</td><td>${q.valid_until ? fmtDate(q.valid_until, 'it', 'date') : '—'}${gqExpired(q) ? html` <small class="field-error">scaduto</small>` : ''}</td><td class="num">${eur(q.total_cents)}</td><td>${q.show_in_agenda && !gqExpired(q) ? 'sì' : 'no'}</td><td><a class="btn btn-outline btn-sm" href="/admin/quotes/${q.series}">Apri</a></td></tr>`)}
+${quotes.length ? html`<div class="table-wrap card"><table class="table"><thead><tr><th>Numero</th><th>Per</th><th>Stato</th><th>Valido fino al</th><th class="num">Totale</th><th>In agenda</th><th></th></tr></thead><tbody>
+${quotes.map((q) => {
+    const st = gqState(q, q.pstatus ? { status: q.pstatus } : null, today);
+    return html`<tr><td><a href="/admin/quotes/${q.series}">${gqNumber(q)}</a>${q.client_ref ? html`<br><small class="muted">${q.client_ref}</small>` : ''}</td><td>${q.company || q.name || '—'}</td><td><span class="chip ${st.chip}">${st.label}</span></td><td>${q.valid_until ? fmtDate(q.valid_until, 'it', 'date') : '—'}${gqExpired(q) && st.key !== 'accepted' ? html` <small class="field-error">scaduto</small>` : ''}</td><td class="num">${eur(q.total_cents)}</td><td>${q.show_in_agenda && !gqExpired(q) ? 'sì' : 'no'}</td><td><a class="btn btn-outline btn-sm" href="/admin/quotes/${q.series}">Apri</a></td></tr>`;
+  })}
 </tbody></table></div>` : html`<div class="card pad"><p>Nessun preventivo creato per ora.</p></div>`}`;
   return adminLayout(ctx, { title: 'Preventivi creati', active: '/admin/programs', body });
 }
 
 /** Un preventivo creato: riepilogo, PDF e «mostra in agenda» (solo la tua agenda: non ricrea il preventivo né scrive all'agenzia). */
-export function guideQuoteDetailPage(ctx, { q, flash = '', over = 0 }) {
+export function guideQuoteDetailPage(ctx, { q, program = null, result = null, flash = '', error = '', over = 0 }) {
   const data = gqData(q);
   const computed = gqComputed(q);
   const expired = gqExpired(q);
   const on = !!q.show_in_agenda && !expired;
+  const st = gqState(q, program);
+  const agencyUrl = program && st.key !== 'withdrawn' ? `/it/programs/${program.ref}?t=${program.token}` : '';
   const body = html`
 <p class="back-link"><a href="/admin/quotes">← Preventivi creati</a></p>
 ${flash ? html`<div class="notice ${over ? 'notice-err' : 'notice-ok'}" role="status">${flash}${over ? ' Attenzione: in alcuni di quegli orari hai già prenotazioni.' : ''}</div>` : ''}
+${error ? html`<div class="notice notice-err" role="alert">${error}</div>` : ''}
+<div class="card pad quote-accept">
+  <p><strong>Con l’agenzia${q.company ? html` (${q.company})` : ''}:</strong> <span class="chip ${st.chip}">${st.label}</span>
+  ${program?.quote_mailed_at ? html` <small class="muted">· avvisata per email il ${when(program.quote_mailed_at)}</small>` : st.key === 'sent' ? html` <small class="muted">· nessuna email di avviso: la trova nella sua area</small>` : ''}</p>
+  ${agencyUrl ? html`<p class="small"><a href="${agencyUrl}" target="_blank" rel="noopener">Apri la pagina che vede l’agenzia</a></p>` : ''}
+  ${st.key === 'declined' ? html`<p class="small muted">Le ore che bloccava sono tornate libere.</p>` : ''}
+  ${result ? html`<p>Prenotazioni create il ${when(q.accepted_at)}: ${result.href ? html`<a href="${result.href}"><strong>${result.ref}</strong></a>` : html`<strong>${result.ref}</strong>`} ${result.package ? '(pacchetto con tutti i servizi)' : ''}</p>` : ''}
+</div>
 ${summary({ ...data, blockSeries: q.series }, computed, {}, { effects: false })}
+${!q.accepted_ref
+    ? html`<form method="post" action="/admin/quotes/${q.series}/accept" class="card pad form quote-accept">
+  <p><strong>L’agenzia ha accettato</strong> (al telefono, per email…)? ${q.account_id ? 'I servizi diventano prenotazioni confermate nella sua area, con le condizioni di annullo di sempre.' : 'Per segnarlo come accettato il preventivo deve essere intestato a un’agenzia registrata.'}</p>
+  <label class="check"><input type="checkbox" name="sendMail" value="1" checked> <span><strong>Manda all’agenzia la conferma per email</strong></span></label>
+  <div class="btn-row"><button class="btn btn-gold btn-sm" type="submit" ${q.account_id ? '' : raw('disabled')} data-confirm-button="Segnare il preventivo come accettato e creare le prenotazioni dell’agenzia?">Segna come accettato → crea le prenotazioni</button></div>
+</form>`
+    : ''}
 <form method="post" action="/admin/quotes/${q.series}/agenda" class="card pad form quote-accept">
-  <label class="check"><input type="checkbox" name="show" value="1" ${on ? raw('checked') : ''} ${expired ? raw('disabled') : ''}> <span><strong>Mostra in agenda (blocca le ore)</strong>${expired ? html` — il preventivo è scaduto: le ore sono già libere` : ''}</span></label>
+  <label class="check"><input type="checkbox" name="show" value="1" ${on ? raw('checked') : ''} ${expired || q.accepted_ref ? raw('disabled') : ''}> <span><strong>Mostra in agenda (blocca le ore)</strong>${expired ? html` — il preventivo è scaduto: le ore sono già libere` : q.accepted_ref ? html` — accettato: le ore sono ora prenotazioni` : ''}</span></label>
   <p class="small muted">Vale solo per la tua agenda: non cambia il preventivo e non scrive all’agenzia. ${data.validUntil ? html`Si libera da solo il ${fmtDate(data.validUntil, 'it', 'date')}.` : ''}</p>
-  <div class="btn-row"><button class="btn btn-gold btn-sm" type="submit" ${expired ? raw('disabled') : ''}>Salva</button><a class="btn btn-outline btn-sm" href="/admin/quotes/${q.series}/quote.pdf">Scarica il PDF</a></div>
+  <div class="btn-row"><button class="btn btn-gold btn-sm" type="submit" ${expired || q.accepted_ref ? raw('disabled') : ''}>Salva</button><a class="btn btn-outline btn-sm" href="/admin/quotes/${q.series}/quote.pdf">Scarica il PDF</a></div>
 </form>`;
   return adminLayout(ctx, { title: `Preventivo ${gqNumber(q)}`, active: '/admin/programs', body });
 }

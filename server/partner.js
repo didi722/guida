@@ -194,7 +194,8 @@ export function partnerTodo(app, accountId, nowMs = Date.now()) {
 }
 
 /** Le richieste di programma di più giorni dell'agenzia, dalla più recente. */
-export const partnerPrograms = (db, accountId) => db.prepare('SELECT * FROM programs WHERE account_id = ? ORDER BY created_at DESC, id DESC').all(accountId);
+// un preventivo che la guida ha ritirato (chiuso senza essere stato accettato) non interessa più all'agenzia
+export const partnerPrograms = (db, accountId) => db.prepare("SELECT * FROM programs WHERE account_id = ? AND NOT (quote_series IS NOT NULL AND status = 'closed' AND quote_result_ref IS NULL) ORDER BY created_at DESC, id DESC").all(accountId);
 
 /** Fatture e note di credito emesse all'agenzia, dalla più recente. */
 export function partnerInvoices(db, accountId) {

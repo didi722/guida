@@ -11,8 +11,8 @@ import { renderProposalPdf } from '../pdf.js';
 import { sendBookingConfirmed, sendProposalEmail } from '../emails.js';
 import { programDetailPage, programsAdminPage } from '../views/admin-programs.js';
 import { resolveNotes, computeQuote, defaultValidUntil, parseQuoteForm, quoteBlocks, renderGuideQuotePdf } from '../guideQuote.js';
-import { acceptQuoteAsBookings } from '../guideQuoteBookings.js';
-import { gqApplyBlocks, gqBySeries, gqClearBlocks, gqComputed, gqData, gqExpired, gqList, gqNumber, gqSave, gqSetAgenda } from '../guideQuoteStore.js';
+import { acceptQuoteAsBookings, planQuote, sendQuoteAcceptedMails } from '../guideQuoteBookings.js';
+import { gqApplyBlocks, gqBySeries, gqClearBlocks, gqComputed, gqData, gqExpired, gqList, gqNumber, gqProgram, gqResult, gqSave, gqSetAgenda } from '../guideQuoteStore.js';
 import { publishQuoteAsProgram, rowConflicts, withdrawQuoteProgram } from '../guideQuoteProgram.js';
 import { LIVE_BOOKING_SQL } from '../availability.js';
 import { guideQuoteDetailPage, guideQuotePage, guideQuotesListPage } from '../views/admin-quote.js';
@@ -85,7 +85,8 @@ export function adminProgramsRouter(app) {
 
   r.get('/programs', (req, res) => {
     const tab = ['open', 'confirmed', 'archive'].includes(req.query.tab) ? req.query.tab : 'open';
-    const where = { open: `status IN ('new','quoted','accepted')`, confirmed: `status = 'confirmed'`, archive: `status IN ('declined','closed')` };
+    // i preventivi (PV-…) non sono programmi: stanno in «Preventivi creati», con il loro stato
+    const where = { open: `quote_series IS NULL AND status IN ('new','quoted','accepted')`, confirmed: `quote_series IS NULL AND status = 'confirmed'`, archive: `quote_series IS NULL AND status IN ('declined','closed')` };
     const counts = Object.fromEntries(Object.entries(where).map(([k, w]) => [k, db.prepare(`SELECT COUNT(*) n FROM programs WHERE ${w}`).get().n]));
     const items = db.prepare(`SELECT * FROM programs WHERE ${where[tab]} ORDER BY ${tab === 'archive' ? 'updated_at DESC' : "COALESCE(date_from, '9999') ASC, created_at DESC"} LIMIT 300`).all();
     const agencies = db.prepare("SELECT id, company, contact_name, email, phone, lang FROM accounts WHERE status = 'approved' ORDER BY company COLLATE NOCASE").all();
@@ -115,12 +116,25 @@ export function adminProgramsRouter(app) {
     res.json({ ok: true, conflicts: rowConflicts(app, row, /^[0-9a-f]{12}$/.test(String(b.series ?? '')) ? String(b.series) : '').slice(0, 4), totalCents: row.totalCents, listCents: row.listCents ?? null, lines: row.lines.map((l) => ({ key: l.key, label: l.label, cents: l.cents, waivable: !!l.waivable, waived: !!l.waived })) });
   });
   // i preventivi creati: si riaprono, e «mostra in agenda» si accende e si spegne senza rifare il preventivo né scrivere all'agenzia
-  const quoteFlash = { agendaOn: 'Ore bloccate nella tua agenda.', agendaOff: 'Ore liberate nella tua agenda.' };
+  const quoteFlash = { agendaOn: 'Ore bloccate nella tua agenda.', agendaOff: 'Ore liberate nella tua agenda.', accepted: 'Preventivo accettato: i servizi sono diventati prenotazioni dell’agenzia.', acceptedMail: 'Preventivo accettato: prenotazioni create e conferma mandata all’agenzia.' };
+  const quoteDetail = (req, res, q, extra = {}, status = 200) => send(res, guideQuoteDetailPage(ctxOf(req), { q, program: gqProgram(db, q.series), result: gqResult(db, q), flash: quoteFlash[String(req.query.ok ?? '')] ?? '', over: Number(req.query.over) || 0, ...extra }), status);
   r.get('/quotes', (req, res) => send(res, guideQuotesListPage(ctxOf(req), { quotes: gqList(db) })));
   r.get('/quotes/:series', (req, res, next) => {
     const q = gqBySeries(db, req.params.series);
     if (!q) return next();
-    send(res, guideQuoteDetailPage(ctxOf(req), { q, flash: quoteFlash[String(req.query.ok ?? '')] ?? '', over: Number(req.query.over) || 0 }));
+    quoteDetail(req, res, q);
+  });
+  // «L'agenzia ha accettato» da un preventivo già creato (al telefono, per email…): servizi → prenotazioni, con l'annullo di sempre
+  r.post('/quotes/:series/accept', form, async (req, res, next) => {
+    const q = gqBySeries(db, req.params.series);
+    if (!q) return next();
+    if (q.accepted_ref) return res.redirect(303, `/admin/quotes/${q.series}`);
+    const account = q.account_id ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(q.account_id) : null;
+    const out = acceptQuoteAsBookings(app, { series: q.series, account, data: gqData(q), computed: gqComputed(q) });
+    if (!out.ok) return quoteDetail(req, res, q, { error: out.errors.join(' ') }, 400);
+    const mail = req.body.sendMail === '1';
+    if (mail) await sendQuoteAcceptedMails(app, out);
+    res.redirect(303, `/admin/quotes/${q.series}?ok=${mail ? 'acceptedMail' : 'accepted'}`);
   });
   r.post('/quotes/:series/agenda', form, (req, res, next) => {
     const q = gqBySeries(db, req.params.series);
@@ -155,7 +169,7 @@ export function adminProgramsRouter(app) {
       // «mostra all'agenzia»: il preventivo diventa una proposta di programma nella sua area (Da fare), da accettare o rifiutare
       if (values.publish) {
         const out = publishQuoteAsProgram(app, { series: values.blockSeries, account, data: values, computed });
-        published = { ref: out.program.ref, id: out.program.id, kept: out.kept, status: out.program.status, company: account.company, mailed: false, alreadyMailed: !!out.program.quote_mailed_at };
+        published = { ref: out.program.ref, id: out.program.id, kept: out.kept, status: out.program.status, company: account.company, mailed: false, alreadyMailed: !!out.program.quote_mailed_at, notBookable: planQuote(app, { account, data: values, computed }).errors };
         // «avvisa l'agenzia»: l'email con la proposta parte una volta sola (rifare il preventivo non la rimanda)
         if (values.notifyAgency && !out.kept && !out.program.quote_mailed_at) {
           try {
@@ -178,9 +192,10 @@ export function adminProgramsRouter(app) {
     // «L'agenzia ha accettato»: i servizi diventano prenotazioni dell'agenzia (confermate, con le condizioni di annullo di sempre)
     let accepted = null;
     if (action === 'accept' && !computed.errors.length) {
+      if (account) gqSave(db, { series: values.blockSeries, accountId: account.id, data: values, computed, showInAgenda: false }); // così resta tra i preventivi creati, come accettato
       accepted = acceptQuoteAsBookings(app, { series: values.blockSeries, account, data: values, computed });
       if (!accepted.ok) return send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed, errors: accepted.errors, blocked, published }), 400);
-      if (values.sendMail && accepted.created.length) for (const b of accepted.created) await sendBookingConfirmed(app, b);
+      if (values.sendMail) await sendQuoteAcceptedMails(app, accepted);
       published = null;
       blocked = null;
     }
@@ -280,7 +295,7 @@ export function adminProgramsRouter(app) {
     const account = p.account_id ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(p.account_id) : null;
     const out = acceptQuoteAsBookings(app, { series: p.quote_series, account, data, computed });
     if (!out.ok) return render(req, res, p, { error: out.errors.join(' '), status: 400 });
-    if (req.body.sendMail === '1') for (const b of out.created) await sendBookingConfirmed(app, b);
+    if (req.body.sendMail === '1') await sendQuoteAcceptedMails(app, out);
     go(res, p.id, 'ok', 'quoteBooked');
   });
 

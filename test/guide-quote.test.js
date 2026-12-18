@@ -211,8 +211,9 @@ test('preventivo: «blocca» con scadenza (si libera dopo la validità) e «most
     const login = await fetch(s.base + '/it/b2b/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ email: agency.email, password: 'prova-prova-1' }) });
     const ck = login.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
     const home = await (await fetch(s.base + '/it/b2b/account', { headers: { cookie: ck } })).text();
-    assert.match(home, /Proposta di programma pronta/);
-    assert.ok(home.includes(p.ref));
+    assert.match(home, /Preventivo pronto/);
+    assert.doesNotMatch(home, /Proposta di programma pronta/, 'per l’agenzia è un preventivo, non una proposta di programma');
+    assert.ok(home.includes('PV-222222') && !new RegExp(`<small>[^<]*${p.ref}`).test(home), 'col numero del preventivo (PV-…), non il PR-… (che resta solo nel link)');
 
     // scaduta la validità, le ore si liberano
     s.app.db.prepare('UPDATE blocks SET until = ?').run(addDays(today, -1));
@@ -226,7 +227,7 @@ test('preventivo: «blocca» con scadenza (si libera dopo la validità) e «most
 
     // se l'agenzia ha già accettato, rifare il preventivo non lo cambia
     s.app.db.prepare("UPDATE programs SET status = 'confirmed' WHERE id = ?").run(p.id);
-    assert.match(await (await admin(body)).text(), /già stata accettata/);
+    assert.match(await (await admin(body)).text(), /già stato accettato/);
   } finally {
     s.close();
   }
@@ -300,7 +301,7 @@ test('preventivo: numero PV- nel PDF; più servizi accettati = un pacchetto PT-;
     // con la spunta: una email sola, anche rifacendo il preventivo
     assert.match(await (await admin({ ...body, notifyAgency: '1' })).text(), /Le ho mandato l’email/);
     await admin({ ...body, notifyAgency: '1' });
-    assert.equal(s.app.mail.sent.filter((m) => m.to === agency.email && /proposta/i.test(m.subject)).length, 1);
+    assert.equal(s.app.mail.sent.filter((m) => m.to === agency.email && /preventivo/i.test(m.subject) && m.subject.includes('PV-ABCDEF')).length, 1);
     // promemoria: scade tra due giorni → parte, una volta sola
     assert.equal(await s.app.programs.sweepExpiring(), 1);
     assert.equal(await s.app.programs.sweepExpiring(), 0);
@@ -402,7 +403,9 @@ test('preventivi creati: si riaprono e «mostra in agenda» si accende/spegne so
     // l'agenzia accetta la proposta mentre le ore sono bloccate: nessuno scontro con i blocchi del preventivo
     const pr = s.app.db.prepare('SELECT * FROM programs').get();
     const out = await s.app.programs.accept(pr.id, 'it', Date.now(), { checkout: false });
-    assert.ok(['confirmed', 'accepted'].includes(out.outcome), out.outcome);
+    assert.equal(out.outcome, 'booked', 'accettare online = prenotazioni, non un programma confermato');
+    assert.match(out.group.ref, /^PT-/);
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, 0, 'le ore ora sono prenotate: niente più blocco');
     const mailsBefore = s.app.mail.sent.length;
     // spengo: sparisce, senza toccare né il preventivo né l'agenzia
     await fetch(s.base + '/admin/quotes/666666666666/agenda', { ...form({}), redirect: 'manual' });
@@ -413,6 +416,165 @@ test('preventivi creati: si riaprono e «mostra in agenda» si accende/spegne so
     const pdf = await fetch(s.base + '/admin/quotes/666666666666/quote.pdf', { headers: { cookie: s.cookie } });
     assert.equal(pdf.status, 200);
     assert.equal((await fetch(s.base + '/admin/quotes/000000000000', { headers: { cookie: s.cookie } })).status, 404);
+  } finally {
+    s.close();
+  }
+});
+
+test('preventivo accettato online: l’agenzia lo vede come «preventivo» (PV-…), accettando nascono le prenotazioni (pacchetto), la guida è avvisata e i preventivi non stanno tra i programmi', async () => {
+  const { hashPassword } = await import('../server/auth.js');
+  const { addDays, nowRome } = await import('../server/time.js');
+  const s = await start();
+  try {
+    const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', password_hash: await hashPassword('prova-prova-1'), company: 'Top Tours Srl', contact_name: 'Cinzia' });
+    const valid = addDays(nowRome().date, 10);
+    const admin = (body, path = '/admin/quote') => fetch(s.base + path, { method: 'POST', redirect: 'manual', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
+    const adminGet = async (path) => (await fetch(s.base + path, { headers: { cookie: s.cookie } })).text();
+    const body = { ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], blockSeries: 'a1b2c3d4e5f6', publish: '1', notifyAgency: '1', block: '1', action: 'create', clientRef: 'Gruppo Hoffmann' };
+    await admin(body);
+    const pr = s.app.db.prepare('SELECT * FROM programs').get();
+    // la proposta nell'area dell'agenzia è il preventivo: numero PV-…, niente «programma»
+    const mail = s.app.mail.sent.find((m) => m.to === agency.email);
+    assert.match(mail.subject, /preventivo.*PV-A1B2C3/i);
+    assert.ok(mail.attachments?.some((a) => a.filename === 'preventivo-PV-A1B2C3.pdf'), 'in allegato il PDF del preventivo, non quello «proposta»');
+    // non è un programma: non sta nelle liste di Programmi (né nei conteggi), sta in Preventivi creati con il suo stato
+    for (const tab of ['open', 'confirmed', 'archive']) assert.doesNotMatch(await adminGet(`/admin/programs?tab=${tab}`), new RegExp(pr.ref), `non nella scheda ${tab}`);
+    const list = await adminGet('/admin/quotes');
+    assert.match(list, /PV-A1B2C3/);
+    assert.match(list, /Inviato · in attesa/);
+    assert.match(await adminGet('/admin/quotes/a1b2c3d4e5f6'), /Apri la pagina che vede l’agenzia/);
+    const ck = (await fetch(s.base + '/it/b2b/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ email: agency.email, password: 'prova-prova-1' }) })).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const pageUrl = `/it/programs/${pr.ref}?t=${pr.token}`;
+    const page = await (await fetch(s.base + pageUrl, { headers: { cookie: ck } })).text();
+    assert.match(page, /Preventivo pronto/);
+    assert.match(page, /Numero preventivo/);
+    assert.ok(page.includes('PV-A1B2C3'));
+    assert.match(page, /Accetta il preventivo/);
+    assert.doesNotMatch(page, /Codice richiesta|Accetta la proposta|La tua richiesta/);
+    assert.match(await (await fetch(s.base + '/it/b2b/programs', { headers: { cookie: ck } })).text(), /Programmi e preventivi[^]*PV-A1B2C3|Gruppo Hoffmann[^]*Preventivo pronto/);
+    // il PDF della pagina pubblica è il preventivo
+    const pdf = await fetch(s.base + `/it/programs/${pr.ref}/proposal.pdf?t=${pr.token}`);
+    assert.equal(pdf.status, 200);
+    assert.match(pdf.headers.get('content-disposition') ?? '', /preventivo-PV-A1B2C3/);
+
+    // accetta: tre prenotazioni in un pacchetto, nessun programma confermato
+    s.app.mail.sent.length = 0;
+    const acc = await fetch(s.base + `/it/programs/${pr.ref}/accept`, { method: 'POST', redirect: 'manual', headers: { cookie: ck, 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ t: pr.token }) });
+    assert.equal(acc.status, 303);
+    assert.match(acc.headers.get('location'), /flash=accepted/);
+    assert.match(await (await fetch(s.base + acc.headers.get('location'), { headers: { cookie: ck } })).text(), /Preventivo accettato, grazie! Le prenotazioni sono confermate/);
+    const after = s.app.db.prepare('SELECT * FROM programs WHERE id = ?').get(pr.id);
+    assert.equal(after.status, 'closed');
+    assert.match(after.quote_result_ref, /^PT-/);
+    const bs = s.app.db.prepare('SELECT * FROM bookings ORDER BY date').all();
+    assert.equal(bs.length, 3);
+    assert.ok(bs.every((b) => b.account_id === agency.id && b.status === 'confirmed' && b.group_id));
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, 0, 'le ore bloccate ora sono prenotate');
+    assert.equal(s.app.db.prepare('SELECT accepted_ref FROM guide_quotes').get().accepted_ref, after.quote_result_ref);
+    // email: all'agenzia una sola, del pacchetto; alla guida l'avviso col numero PV
+    const toAgency = s.app.mail.sent.filter((m) => m.to === agency.email);
+    assert.equal(toAgency.length, 1);
+    assert.match(toAgency[0].subject, new RegExp(after.quote_result_ref));
+    const toGuide = s.app.mail.sent.filter((m) => m.to === 'guida@example.com');
+    assert.equal(toGuide.length, 1);
+    assert.match(toGuide[0].subject, /Preventivo accettato: Top Tours Srl — PV-A1B2C3/);
+    assert.match(toGuide[0].text, new RegExp(after.quote_result_ref));
+    // la pagina dell'agenzia ora dice «accettato» e porta al pacchetto; il preventivo, per la guida, è «Accettato»
+    const done = await (await fetch(s.base + pageUrl, { headers: { cookie: ck } })).text();
+    assert.match(done, /Preventivo accettato/);
+    assert.ok(done.includes(`/it/packages/${after.quote_result_ref}?t=`), 'link al pacchetto');
+    assert.doesNotMatch(done, /Accetta il preventivo/);
+    assert.match(await adminGet('/admin/quotes'), /chip-ok">Accettato/);
+    const detail = await adminGet('/admin/quotes/a1b2c3d4e5f6');
+    assert.ok(detail.includes(after.quote_result_ref));
+    assert.doesNotMatch(detail, /Segna come accettato/);
+    // riaccettare non duplica
+    await fetch(s.base + `/it/programs/${pr.ref}/accept`, { method: 'POST', redirect: 'manual', headers: { cookie: ck, 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ t: pr.token }) });
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM bookings').get().n, 3);
+  } finally {
+    s.close();
+  }
+});
+
+test('preventivo: rifiutato dall’agenzia libera le ore e lo dice; scaduto lo dice; accettato dal pannello (telefono) dal preventivo creato; ritirato non compare più all’agenzia', async () => {
+  const { hashPassword } = await import('../server/auth.js');
+  const { addDays, nowRome } = await import('../server/time.js');
+  const s = await start();
+  try {
+    const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', password_hash: await hashPassword('prova-prova-1'), company: 'Top Tours Srl', contact_name: 'Cinzia' });
+    const valid = addDays(nowRome().date, 10);
+    const admin = (body, path = '/admin/quote') => fetch(s.base + path, { method: 'POST', redirect: 'manual', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
+    const adminGet = async (path) => (await fetch(s.base + path, { headers: { cookie: s.cookie } })).text();
+    const base = { ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], action: 'create' };
+
+    // rifiuto: ore libere, stato «Rifiutato dall'agenzia», avviso alla guida che parla di preventivo
+    await admin({ ...base, blockSeries: '111111111111', publish: '1', block: '1' });
+    const p1 = s.app.db.prepare("SELECT * FROM programs WHERE quote_series = '111111111111'").get();
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, 3);
+    s.app.mail.sent.length = 0;
+    await fetch(s.base + `/it/programs/${p1.ref}/decline`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ t: p1.token }) });
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, 0);
+    assert.equal(s.app.db.prepare("SELECT show_in_agenda FROM guide_quotes WHERE series = '111111111111'").get().show_in_agenda, 0);
+    const declined = s.app.mail.sent.find((m) => m.to === 'guida@example.com');
+    assert.match(declined.subject, /Preventivo rifiutato: .*PV-111111/);
+    assert.match(await adminGet('/admin/quotes'), /Rifiutato dall’agenzia/);
+    assert.match(await (await fetch(s.base + `/it/programs/${p1.ref}?t=${p1.token}`)).text(), /Preventivo rifiutato/);
+
+    // scaduto
+    await admin({ ...base, blockSeries: '222222222222', publish: '1' });
+    s.app.db.prepare("UPDATE guide_quotes SET valid_until = ? WHERE series = '222222222222'").run(addDays(nowRome().date, -1));
+    assert.match(await adminGet('/admin/quotes'), /chip-err">Scaduto/);
+
+    // solo PDF → l'agenzia ha accettato al telefono: dal preventivo creato
+    await admin({ ...base, blockSeries: '333333333333' });
+    assert.match(await adminGet('/admin/quotes'), /Solo PDF/);
+    const dtl = await adminGet('/admin/quotes/333333333333');
+    assert.match(dtl, /Segna come accettato/);
+    s.app.mail.sent.length = 0;
+    const ok = await admin({ sendMail: '1' }, '/admin/quotes/333333333333/accept');
+    assert.equal(ok.status, 303);
+    assert.equal(s.app.db.prepare("SELECT COUNT(*) n FROM bookings WHERE notes LIKE '%PV-333333%'").get().n, 3);
+    assert.equal(s.app.mail.sent.filter((m) => m.to === agency.email).length, 1, 'una sola email, del pacchetto');
+    const quote = s.app.db.prepare("SELECT * FROM guide_quotes WHERE series = '333333333333'").get();
+    assert.match(quote.accepted_ref, /^PT-/);
+    assert.match(await adminGet('/admin/quotes/333333333333'), new RegExp(quote.accepted_ref));
+    // senza agenzia registrata non si può
+    await admin({ ...base, agency: '', blockSeries: '444444444444' });
+    const none = s.app.db.prepare("SELECT * FROM guide_quotes WHERE series = '444444444444'").get();
+    if (none) assert.equal((await admin({}, '/admin/quotes/444444444444/accept')).status, 400);
+
+    // ritirato (tolta la spunta «mostra all'agenzia»): l'agenzia non lo vede più nell'elenco
+    await admin({ ...base, blockSeries: '555555555555', publish: '1' });
+    const ck = (await fetch(s.base + '/it/b2b/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ email: agency.email, password: 'prova-prova-1' }) })).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    assert.match(await (await fetch(s.base + '/it/b2b/programs', { headers: { cookie: ck } })).text(), /PV-555555/);
+    await admin({ ...base, blockSeries: '555555555555', publish: '' });
+    assert.doesNotMatch(await (await fetch(s.base + '/it/b2b/programs', { headers: { cookie: ck } })).text(), /PV-555555/);
+    assert.match(await adminGet('/admin/quotes'), /Non più nella sua area/);
+  } finally {
+    s.close();
+  }
+});
+
+test('preventivo senza orario di inizio: l’agenzia lo vede ma non può accettarlo online (la guida è avvisata, e lo sa già quando lo crea); niente prenotazioni a metà', async () => {
+  const { hashPassword } = await import('../server/auth.js');
+  const { addDays, nowRome } = await import('../server/time.js');
+  const s = await start();
+  try {
+    const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', password_hash: await hashPassword('prova-prova-1'), company: 'Top Tours Srl', contact_name: 'Cinzia' });
+    const valid = addDays(nowRome().date, 10);
+    const admin = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
+    const res = await admin({ ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '', '09:30'], blockSeries: '777777777777', publish: '1', action: 'create' });
+    const html = await res.text();
+    assert.match(html, /non potrà accettarlo online/);
+    assert.match(html, /orario di inizio/);
+    const pr = s.app.db.prepare('SELECT * FROM programs').get();
+    s.app.mail.sent.length = 0;
+    const acc = await fetch(s.base + `/it/programs/${pr.ref}/accept`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ t: pr.token }) });
+    assert.match(acc.headers.get('location'), /flash=error/);
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM bookings').get().n, 0);
+    assert.equal(s.app.db.prepare('SELECT status FROM programs').get().status, 'quoted', 'resta da accettare');
+    const warn = s.app.mail.sent.find((m) => m.to === 'guida@example.com');
+    assert.match(warn.text, /non si sono potute creare le prenotazioni/);
   } finally {
     s.close();
   }

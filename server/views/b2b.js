@@ -9,6 +9,7 @@ import { isSimplePolicy, tierSentencesHours } from '../policyText.js';
 import { daysInMonth, fmtDate, fmtInstant, fmtMonth, nowRome } from '../time.js';
 import { formatMoney } from '../util.js';
 import { SERVICES, openTo, partnerTerms } from '../rates.js';
+import { programNo } from '../quoteNo.js';
 import { payState } from '../invoicePayments.js';
 import { page } from './layout.js';
 import { billingFields, phoneField } from './fields.js';
@@ -364,7 +365,8 @@ function todoBox(ctx, items) {
       return row(t('home.todo.wait'), `${tourTitle(e.tour_slug)}, ${fmtDate(e.date, lang, 'short')} · ${t('avail.pax', { n: e.pax })}`, `${u('/book')}?d=${e.date}&pax=${e.pax}&tour=${encodeURIComponent(e.tour_slug)}${e.hours != null && tour?.chooseHours ? `&hours=${e.hours}` : ''}#giorno`, t('wl.book'), true);
     }
     const p = x.program;
-    return row(t('home.todo.program'), `${p.client_ref ? `${p.client_ref} · ` : ''}${p.ref}${p.valid_until ? ` · ${t('pg.validUntil', { date: fmtDate(p.valid_until, lang, 'date') })}` : ''}`, `/${lang}/programs/${p.ref}?t=${p.token}`, t('home.todo.programCta'));
+    const quote = !!p.quote_series; // il preventivo della guida: PV-…, non «proposta di programma»
+    return row(t(quote ? 'home.todo.quote' : 'home.todo.program'), `${p.client_ref ? `${p.client_ref} · ` : ''}${programNo(p)}${p.valid_until ? ` · ${t(quote ? 'pg.q.validUntil' : 'pg.validUntil', { date: fmtDate(p.valid_until, lang, 'date') })}` : ''}`, `/${lang}/programs/${p.ref}?t=${p.token}`, t(quote ? 'home.todo.quoteCta' : 'home.todo.programCta'));
   });
   return html`<section class="card pad ag-todo" aria-labelledby="ag-todo-title"><h2 id="ag-todo-title">${t('home.todo.title')} <span class="chip chip-warn">${items.length}</span></h2><ul class="ag-todo-list">${rows}</ul></section>`;
 }
@@ -387,7 +389,7 @@ function homeActions(ctx, summary) {
     <article class="card pad home-card"><h2>${t('home.bookings.title')}</h2>${bookingsLine ? html`<p>${bookingsLine}</p>` : ''}<a class="btn btn-outline" href="${u('/b2b/bookings')}">${t('home.bookings.cta')}</a></article>
     <article class="card pad home-card"><h2>${t('home.pay.title')}</h2>${payLine ? html`<p>${payLine}</p>` : ''}<a class="btn ${late ? 'btn-gold' : 'btn-outline'}" href="${u('/b2b/invoices')}">${t('home.pay.cta')}</a></article>
   </div>
-  <p class="home-more"><a href="${u('/b2b/quotes')}">${t('quotes.nav')}</a><a href="${u('/b2b/programs')}">${t('pg.title')}</a><a href="${u('/b2b/agency')}">${t('home.agency')}</a><a href="${u('/b2b/help')}">${t('partner.nav.help')}</a></p>`;
+  <p class="home-more"><a href="${u('/b2b/quotes')}">${t('quotes.nav')}</a><a href="${u('/b2b/programs')}">${t('pg.agency.listTitle')}</a><a href="${u('/b2b/agency')}">${t('home.agency')}</a><a href="${u('/b2b/help')}">${t('partner.nav.help')}</a></p>`;
 }
 
 /**
