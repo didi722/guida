@@ -926,6 +926,19 @@ ALTER TABLE guide_quotes ADD COLUMN accepted_ref TEXT;
 ALTER TABLE guide_quotes ADD COLUMN accepted_at TEXT;
 `;
 
+const V52_QUOTES_BACKFILL = `
+-- I preventivi preparati prima di «Preventivi creati» esistevano solo come proposta nell'area dell'agenzia (e, da quando i preventivi non stanno più
+-- tra i Programmi, non si vedevano più da nessuna parte): li si riporta in «Preventivi creati» con i dati e il calcolo di allora.
+INSERT INTO guide_quotes(series, account_id, name, client_ref, data_json, computed_json, total_cents, valid_until, show_in_agenda, created_at, updated_at)
+SELECT p.quote_series, p.account_id, json_extract(p.quote_json, '$.data.name'), json_extract(p.quote_json, '$.data.clientRef'),
+       json_extract(p.quote_json, '$.data'), json_extract(p.quote_json, '$.computed'),
+       COALESCE(json_extract(p.quote_json, '$.computed.totalCents'), p.total_cents, 0), p.valid_until, 0, p.created_at, p.updated_at
+FROM programs p
+WHERE p.quote_series IS NOT NULL AND p.quote_json IS NOT NULL AND json_valid(p.quote_json)
+  AND json_extract(p.quote_json, '$.data') IS NOT NULL AND json_extract(p.quote_json, '$.computed') IS NOT NULL
+  AND p.quote_series NOT IN (SELECT series FROM guide_quotes);
+`;
+
 const V39_INVOICE_BATCHES = `
 -- «Paga tutto lo scaduto»: un solo pagamento con carta per più fatture dell'agenzia. Ogni riga ricorda quanto si chiedeva per fattura,
 -- così, se nel frattempo una è stata saldata in un altro modo, la sua quota si rimborsa.
@@ -1045,6 +1058,8 @@ export const MIGRATIONS = [
   V50_GUIDE_QUOTES,
   // v51 — a quale prenotazione / pacchetto ha portato un preventivo accettato
   V51_QUOTE_RESULT,
+  // v52 — i preventivi di prima di «Preventivi creati» ci tornano
+  V52_QUOTES_BACKFILL,
 ];
 
 export function migrate(db) {
