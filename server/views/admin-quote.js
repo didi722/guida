@@ -38,7 +38,8 @@ ${errors.length ? html`<div class="notice notice-error" role="alert"><ul class="
   </div>
   <h2>Servizi</h2>
   <p class="small muted">Ogni riga è un servizio. L’<strong>orario di inizio</strong> serve solo per il supplemento notturno. Con un <strong>prezzo concordato</strong> il listino non si usa per quella riga.</p>
-  ${rows.map((r, i) => html`<div class="card pad quote-row" ${i >= shown ? raw('data-extra hidden') : ''}>
+  <label class="check"><input type="checkbox" name="waiveAll" value="1" data-waive-all ${v.waiveAll ? raw('checked') : ''}> <span><strong>Abbuona tutti i sovrapprezzi</strong> (festivo e notturno) <em class="muted">— per esempio in un programma di più giorni. Puoi anche abbuonare una singola voce nella riga.</em></span></label>
+  ${rows.map((r, i) => html`<div class="card pad quote-row" data-row="${i}" data-waive="${(r.waive ?? []).join(',')}" ${i >= shown ? raw('data-extra hidden') : ''}>
     <div class="form-grid">
       <label class="field"><span class="label">Data</span><input type="date" name="r_date" value="${r.date}"></label>
       <label class="field"><span class="label">Inizio</span><input type="time" name="r_start" value="${r.start}"></label>
@@ -47,13 +48,13 @@ ${errors.length ? html`<div class="notice notice-error" role="alert"><ul class="
       <label class="field field-wide"><span class="label">Descrizione <em>(compare nel PDF)</em></span><input name="r_desc" maxlength="300" value="${r.desc}"></label>
       <label class="field"><span class="label">Prezzo concordato (€) <em>(facoltativo)</em></span><input name="r_price" inputmode="decimal" value="${r.price}"></label>
     </div>
-    ${result(i) ? html`<p class="small"><strong>${eur(result(i).totalCents)}</strong>${result(i).lines.length > 1 ? html` · ${result(i).lines.map((l) => `${l.label}: ${eur(l.cents)}`).join(' · ')}` : ''}${result(i).listCents != null && result(i).listCents !== result(i).totalCents ? html` <span class="muted">(da listino: ${eur(result(i).listCents)})</span>` : ''}</p>` : ''}
+    <div class="quote-live" data-live aria-live="polite">${result(i) ? html`<p class="small"><strong>${eur(result(i).totalCents)}</strong>${result(i).lines.length > 1 ? html` · ${result(i).lines.map((l) => `${l.label}: ${l.waived ? 'abbuonato' : eur(l.cents)}`).join(' · ')}` : ''}${result(i).listCents != null && result(i).listCents !== result(i).totalCents ? html` <span class="muted">(da listino: ${eur(result(i).listCents)})</span>` : ''}</p>` : ''}</div>
   </div>`)}
   <p class="btn-row"><button class="btn btn-outline btn-sm" type="button" data-add-row hidden>+ Aggiungi un servizio</button></p>
   <h2>Altre voci <em class="muted small">(facoltative: un importo qualsiasi, per esempio auricolari o biglietti)</em></h2>
   <div class="form-grid">${extras.map((x) => html`<label class="field field-wide"><span class="label">Descrizione</span><input name="x_desc" maxlength="200" value="${x.desc}"></label><label class="field"><span class="label">Importo (€)</span><input name="x_price" inputmode="decimal" value="${x.price}"></label>`)}</div>
   <label class="field"><span class="label">Note nel PDF <em>(cosa non è incluso, condizioni…)</em></span><textarea name="notes" rows="4" maxlength="1500">${v.notes}</textarea></label>
-  ${computed ? html`<div class="card pad quote-total"><span class="label">Totale</span> <strong class="num">${eur(computed.totalCents)}</strong></div>` : ''}
+  <div class="card pad quote-total"><span class="label">Totale</span> <strong class="num" data-total>${computed ? eur(computed.totalCents) : '—'}</strong></div>
   <div class="btn-row"><button class="btn btn-outline" type="submit" name="action" value="calc">Calcola</button><button class="btn btn-gold" type="submit" name="action" value="pdf">Scarica il PDF</button></div>
 </form>`;
   return adminLayout(ctx, { title: 'Preventivo per un’agenzia', active: '/admin/programs', body, scripts: `<script src="/js/admin-quote.js?v=${ctx.app.assetVersion}" defer></script>` });

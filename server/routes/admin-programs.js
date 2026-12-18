@@ -93,6 +93,18 @@ export function adminProgramsRouter(app) {
     values.notes = 'Non inclusi: trasporti (taxi acqueo, bus), ingressi ai monumenti e mance.';
     send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values }));
   });
+  // il prezzo di una riga mentre la si scrive (in italiano, per il pannello): righe incomplete = nessun messaggio, solo «non ancora»
+  r.post('/quote/row', form, (req, res) => {
+    const b = req.body;
+    const body = { agency: b.agency, pax: b.pax, lang: 'it', waiveAll: b.waiveAll, r_date: [b.date ?? ''], r_start: [b.start ?? ''], r_service: [b.service ?? 'guide'], r_hours: [b.hours ?? ''], r_desc: [''], r_price: [b.price ?? ''], w_0: b.w };
+    const values = parseQuoteForm(body);
+    const account = values.agency ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(values.agency) : null;
+    if (!values.rows.length || !values.rows[0].date || !values.rows[0].hours) return res.json({ ok: false });
+    const c = computeQuote(app, values, account);
+    const row = c.rows[0];
+    if (!row?.ok) return res.json({ ok: false, error: c.errors[0]?.replace(/^Riga 1: /, '') ?? '' });
+    res.json({ ok: true, totalCents: row.totalCents, listCents: row.listCents ?? null, lines: row.lines.map((l) => ({ key: l.key, label: l.label, cents: l.cents, waivable: !!l.waivable, waived: !!l.waived })) });
+  });
   r.post('/quote', form, async (req, res) => {
     const values = parseQuoteForm(req.body);
     const account = values.agency ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(values.agency) : null;
