@@ -45,7 +45,7 @@ ${items.length
 
 <section class="card pad"><h2>Preventivo per un’agenzia</h2><p class="muted">Una richiesta arrivata per email? Calcola il prezzo dal listino e scarica il PDF con il dettaglio dei costi, da allegare alla tua risposta.</p><a class="btn btn-outline btn-sm" href="/admin/quotes">Preventivi creati</a> <a class="btn btn-gold btn-sm" href="/admin/quote">Prepara un preventivo (PDF)</a></section>
 
-<details class="card pad how-to" ${error ? raw('open') : ''}>
+<details class="card pad how-to" ${error ? raw('open') : raw('hidden')}>
   <summary>Nuovo programma (richiesta arrivata per telefono o email)</summary>
   <form method="post" action="/admin/programs" class="form" data-program-form>
     ${agencies.length
