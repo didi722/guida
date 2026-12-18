@@ -1401,3 +1401,7 @@ ol.info-list { list-style: decimal; }
 .quote-line > .num { flex: 0 0 auto; min-width: 7ch; text-align: right; }
 .quote-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .quote-total .num { font-size: 1.4rem; }
+
+.quote-accept { margin-top: 1.5rem; display: grid; gap: 1rem; }
+.quote-accept > * { margin: 0; }
+.quote-accept .btn { justify-self: start; }
