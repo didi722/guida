@@ -135,7 +135,7 @@ test('preventivo: la spunta «blocca» toglie le ore dalle disponibilità (tutto
     await post(body);
     assert.equal(list().length, 0);
     const page = await (await fetch(s.base + '/admin/quote', { headers: { cookie: s.cookie } })).text();
-    const series = page.match(/name="blockSeries" value="([0-9a-f]{12})"/)?.[1];
+    const series = page.match(/name="blockSeries" data-series value="([0-9a-f]{12})"/)?.[1];
     assert.ok(series, 'il modulo porta il gruppo del blocco');
     const res = await post({ ...body, block: '1', blockSeries: series });
     assert.match(await res.text(), /3 servizi bloccati/);
@@ -311,6 +311,40 @@ test('preventivo: numero PV- nel PDF; più servizi accettati = un pacchetto PT-;
     assert.equal(one.status, 200, (await one.text()).slice(0, 200));
     assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM booking_groups').get().n, 1);
     assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM bookings').get().n, 4);
+  } finally {
+    s.close();
+  }
+});
+
+test('preventivo: avviso se le ore sono già occupate in agenda (ma non per i blocchi del preventivo stesso); il riferimento pratica sta nell’intestazione del PDF', async () => {
+  const s = await start();
+  try {
+    const post = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
+    const body = { ...BODY, r_start: ['14:00', '', '09:30'], clientRef: 'Gruppo Sadot', blockSeries: '444444444444', action: 'calc' };
+    assert.doesNotMatch(await (await post(body)).text(), /già occupate/);
+    // un impegno privato il 3 luglio 15:00–16:00 e uno tutto il giorno il 4
+    s.app.db.prepare("INSERT INTO blocks(date, start_time, end_time, note, kind, created_at) VALUES('2027-07-03','15:00','16:00','Dentista','private','x')").run();
+    s.app.db.prepare("INSERT INTO blocks(date, start_time, end_time, note, kind, created_at) VALUES('2027-07-05','20:00','21:00','Cena','private','x')").run();
+    const page = await (await post(body)).text();
+    assert.match(page, /alcune ore sono già occupate/);
+    assert.match(page, /Riga 1: impegno già in calendario 15:00–16:00/);
+    assert.doesNotMatch(page, /Riga 3/, 'il 5 luglio l’impegno è di sera: non si sovrappone');
+    // i blocchi del preventivo stesso non contano come occupato
+    await post({ ...body, block: '1' });
+    s.app.db.prepare("DELETE FROM blocks WHERE note = 'Dentista'").run();
+    assert.doesNotMatch(await (await post({ ...body, block: '1' })).text(), /già occupate/);
+    // mentre scrivi: l'avviso arriva anche con il prezzo di una riga
+    s.app.db.prepare("INSERT INTO blocks(date, start_time, end_time, note, kind, created_at) VALUES('2027-07-03','15:00','16:00','Dentista','private','x')").run();
+    const row = await fetch(s.base + '/admin/quote/row', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ date: '2027-07-03', start: '14:00', service: 'assistant', hours: '2', pax: '12', series: '444444444444' }) }).then((r) => r.json());
+    assert.equal(row.ok, true);
+    assert.equal(row.conflicts.length, 1);
+    // PDF: il riferimento pratica in alto, sotto il titolo
+    if (HAS_PDFTOTEXT) {
+      const app = makeApp();
+      const d = parseQuoteForm({ ...BODY, clientRef: 'Gruppo Sadot' });
+      const txt = pdfText(await renderGuideQuotePdf(app, d, computeQuote(app, d, null)));
+      assert.ok(txt.indexOf('Gruppo Sadot') < txt.indexOf('Cinzia'), 'il riferimento è sopra il referente, nell’intestazione');
+    }
   } finally {
     s.close();
   }

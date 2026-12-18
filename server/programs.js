@@ -90,12 +90,12 @@ export function createProgramRequest(app, input, nowMs = Date.now()) {
  * Con cosa si sovrappone una giornata di programma: prenotazioni, blocchi, impegni dei calendari collegati,
  * altri programmi. @returns {string[]} descrizioni (vuoto = libero)
  */
-export function dayConflicts(app, day, { ignoreProgramId = null, nowMs = Date.now() } = {}) {
+export function dayConflicts(app, day, { ignoreProgramId = null, ignoreBlockSeries = null, nowMs = Date.now() } = {}) {
   const { db, cfg, content } = app;
   // un programma già accettato non confligge con le proposte altrui; una proposta inviata cede il passo solo a quelle inviate prima
   const me = ignoreProgramId ? getProgram(db, ignoreProgramId) : null;
   const holdsSentBefore = !me ? null : isLocked(me) ? '' : me.status === 'quoted' ? (me.proposal_sent_at ?? null) : null;
-  const ctx = loadAvailabilityContext(db, cfg, day.date, day.date, nowMs, { ignoreProgramId, holdsSentBefore });
+  const ctx = loadAvailabilityContext(db, cfg, day.date, day.date, nowMs, { ignoreProgramId, holdsSentBefore, ignoreBlockSeries });
   const ps = toMin(day.start_time);
   const pe = toMin(day.end_time);
   const out = [];

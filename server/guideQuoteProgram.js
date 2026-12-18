@@ -46,6 +46,17 @@ export function publishQuoteAsProgram(app, { series, account, data, computed }, 
   return { program: fresh, kept: false, conflicts };
 }
 
+/**
+ * Cosa occupa già le ore di un servizio del preventivo (prenotazioni, impegni, altri programmi), senza contare i blocchi e la proposta
+ * dello stesso preventivo. Senza orario di inizio si guarda tutta la giornata. @returns {string[]} descrizioni (vuoto = libero)
+ */
+export function rowConflicts(app, row, series, nowMs = Date.now()) {
+  const [b] = quoteBlocks({}, { rows: [{ ...row, ok: true }] });
+  const own = series ? app.db.prepare('SELECT id FROM programs WHERE quote_series = ?').get(series) : null;
+  const found = dayConflicts(app, { date: b.date, start_time: b.start, end_time: b.end }, { ignoreProgramId: own?.id ?? null, ignoreBlockSeries: series || null, nowMs });
+  return found.map((c) => (b.allDay ? `${c} (senza orario: controllo tutto il giorno)` : c));
+}
+
 /** Tolta la spunta: la proposta non ancora risposta si chiude (l'agenzia non la vede più tra le cose da fare e le date si liberano). */
 export function withdrawQuoteProgram(db, series) {
   const p = db.prepare("SELECT * FROM programs WHERE quote_series = ? AND status IN ('new','quoted')").get(series);

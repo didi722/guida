@@ -34,12 +34,12 @@ function groupBy(rows, key) {
  * `holdsSentBefore` limita le proposte "trattenute" a quelle inviate prima di quell'istante ('' = nessuna):
  * chi ha inviato per primo ha la precedenza, e un programma già accettato non confligge con proposte arrivate dopo.
  */
-export function loadAvailabilityContext(db, cfg, fromDate, toDate, nowMs, { ignoreProgramId = null, holdsSentBefore = null } = {}) {
+export function loadAvailabilityContext(db, cfg, fromDate, toDate, nowMs, { ignoreProgramId = null, holdsSentBefore = null, ignoreBlockSeries = null } = {}) {
   const weekly = getSetting(db, 'weekly', cfg.defaultWeekly);
   const overrides = new Map(db.prepare('SELECT * FROM day_overrides WHERE date BETWEEN ? AND ?').all(fromDate, toDate).map((r) => [r.date, r]));
   const blocks = groupBy(
     [
-      ...db.prepare('SELECT date, start_time, end_time FROM blocks WHERE date BETWEEN ? AND ? AND (until IS NULL OR until >= ?)').all(fromDate, toDate, nowRome(nowMs).date), // un blocco con scadenza (preventivo) si libera da solo
+      ...db.prepare('SELECT date, start_time, end_time FROM blocks WHERE date BETWEEN ? AND ? AND (until IS NULL OR until >= ?) AND (? IS NULL OR series IS NULL OR series != ?)').all(fromDate, toDate, nowRome(nowMs).date, ignoreBlockSeries, ignoreBlockSeries), // un blocco con scadenza (preventivo) si libera da solo
       // appuntamenti commerciali (visite, videochiamate…) fissati con l'opzione «togli queste ore dalle disponibilità»
       ...db.prepare("SELECT date, start_time, end_time FROM lead_appointments WHERE status = 'planned' AND blocks = 1 AND date BETWEEN ? AND ?").all(fromDate, toDate),
       // impegni letti dai calendari esterni (solo sorgenti attive)

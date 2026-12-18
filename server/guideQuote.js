@@ -149,6 +149,10 @@ export async function renderGuideQuotePdf(app, data, computed) {
   doc.font('R').fontSize(9).fillColor(C.bronze).text(fold(String(data.name ? t('gq.for', { name: data.name }) : t('quote.title')).toUpperCase()), PAGE.m, doc.y, { width: CW, characterSpacing: 1.6 });
   doc.y += 10;
   doc.font('B').fontSize(26).fillColor(C.ink).text(fold(t('quote.heading')), PAGE.m, doc.y, { width: CW, lineGap: 2 });
+  if (data.clientRef) {
+    doc.y += 8;
+    doc.font('B').fontSize(13).fillColor(C.bronze).text(fold(data.clientRef), PAGE.m, doc.y, { width: CW });
+  }
   if (data.contact) {
     doc.y += 8;
     doc.font('L').fontSize(12.5).fillColor(C.muted).text(fold(data.contact), PAGE.m, doc.y, { width: CW });
@@ -158,7 +162,6 @@ export async function renderGuideQuotePdf(app, data, computed) {
   const meta = [[t('gq.issued'), fmtDate(data.today, lang, 'long')]];
   if (quoteNo(data.blockSeries)) meta.unshift([t('gq.number'), quoteNo(data.blockSeries)]);
   if (data.pax) meta.push([t('s.guests'), String(data.pax)]);
-  if (data.clientRef) meta.push([t('f.clientRef'), data.clientRef]);
   if (data.validUntil) meta.push([t('quote.valid'), fmtDate(data.validUntil, lang, 'long')]);
   keyValueRows(doc, meta, { labelW: 130, pad: 5 });
   doc.moveDown(0.6);

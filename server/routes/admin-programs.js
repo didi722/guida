@@ -12,7 +12,7 @@ import { sendBookingConfirmed, sendProposalEmail } from '../emails.js';
 import { programDetailPage, programsAdminPage } from '../views/admin-programs.js';
 import { resolveNotes, computeQuote, defaultValidUntil, parseQuoteForm, quoteBlocks, renderGuideQuotePdf } from '../guideQuote.js';
 import { acceptQuoteAsBookings } from '../guideQuoteBookings.js';
-import { publishQuoteAsProgram, withdrawQuoteProgram } from '../guideQuoteProgram.js';
+import { publishQuoteAsProgram, rowConflicts, withdrawQuoteProgram } from '../guideQuoteProgram.js';
 import { LIVE_BOOKING_SQL } from '../availability.js';
 import { guideQuotePage } from '../views/admin-quote.js';
 import { nowRome } from '../time.js';
@@ -111,7 +111,7 @@ export function adminProgramsRouter(app) {
     const c = computeQuote(app, values, account);
     const row = c.rows[0];
     if (!row?.ok) return res.json({ ok: false, error: c.errors[0]?.replace(/^Riga 1: /, '') ?? '' });
-    res.json({ ok: true, totalCents: row.totalCents, listCents: row.listCents ?? null, lines: row.lines.map((l) => ({ key: l.key, label: l.label, cents: l.cents, waivable: !!l.waivable, waived: !!l.waived })) });
+    res.json({ ok: true, conflicts: rowConflicts(app, row, /^[0-9a-f]{12}$/.test(String(b.series ?? '')) ? String(b.series) : '').slice(0, 4), totalCents: row.totalCents, listCents: row.listCents ?? null, lines: row.lines.map((l) => ({ key: l.key, label: l.label, cents: l.cents, waivable: !!l.waivable, waived: !!l.waived })) });
   });
   r.post('/quote', form, async (req, res) => {
     const values = parseQuoteForm(req.body);
@@ -121,6 +121,9 @@ export function adminProgramsRouter(app) {
     if (values.publish && !account && !computed.errors.length) computed.errors.unshift('Per mostrare il preventivo all’agenzia scegli l’azienda cliente tra i partner registrati.');
     if (values.publish && !values.validUntil && !computed.errors.length) computed.errors.unshift('Per mostrarlo all’agenzia scrivi fino a quando il preventivo è valido.');
     if (values.publish && values.validUntil && values.validUntil < nowRome().date && !computed.errors.length) computed.errors.unshift('La data di validità è già passata.');
+    // le ore già occupate in agenda: avviso per ogni servizio (non blocca nulla)
+    const conflicts = {};
+    if (!computed.errors.length) for (const rw of computed.rows) if (rw.ok) { const c = rowConflicts(app, rw, values.blockSeries); if (c.length) conflicts[rw.no] = c; }
     // il gruppo (series) del modulo permette di rifare blocco e proposta senza doppioni e di toglierli se togli la spunta
     if (!values.blockSeries) values.blockSeries = crypto.randomBytes(6).toString('hex');
     let blocked = null;
@@ -169,7 +172,7 @@ export function adminProgramsRouter(app) {
       const name = (values.name || 'agenzia').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agenzia';
       return sendPdf(res, await renderGuideQuotePdf(app, values, computed), `preventivo-${name}.pdf`, { download: true });
     }
-    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors, blocked, published, accepted }), computed.errors.length ? 400 : 200);
+    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors, blocked, published, accepted, conflicts }), computed.errors.length ? 400 : 200);
   });
 
   r.post('/programs', form, (req, res) => {
