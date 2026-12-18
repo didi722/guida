@@ -46,7 +46,7 @@ export function partnerTabs(active) {
   return html`<div class="tabs">${tabs.map(([k, l, href]) => html`<a href="${href}" ${active === k ? raw('aria-current="page"') : ''}>${l}</a>`)}</div>`;
 }
 
-export function partnersPage(ctx, { items, filter }) {
+export function partnersPage(ctx, { items, filter, flash = '' }) {
   const { app } = ctx;
   const body = html`${partnerTabs(filter)}
 ${items.length
@@ -60,10 +60,10 @@ ${items.length
     })}
   </tbody></table></div>`
   : html`<p class="muted">Nessun partner.</p>`}`;
-  return adminLayout(ctx, { title: 'Partner B2B', active: '/admin/partners', body });
+  return adminLayout(ctx, { title: 'Partner B2B', active: '/admin/partners', body, flash });
 }
 
-export function partnerDetailPage(ctx, a, { bookings, others, team = [], openOptions = 0, referrer = null, referred = [], lead = null, flash = '', error = '' }) {
+export function partnerDetailPage(ctx, a, { bookings, others, team = [], openOptions = 0, referrer = null, referred = [], lead = null, blockers = [], flash = '', error = '' }) {
   const { app } = ctx;
   const { cfg, content } = app;
   const tours = content.tours.filter((x) => x.pricing !== 'hourly' && x.audience === 'b2b'); // il listino dedicato riguarda i tour B2B
@@ -201,6 +201,14 @@ ${others.length
 <h2 class="h-sub spaced">Prenotazioni</h2>
 ${bookings.length
   ? html`<div class="card table-wrap"><table class="table"><tbody>${bookings.map((b) => html`<tr><td><a href="/admin/bookings/${b.id}">${fmtDate(b.date, 'it', 'short')} ${b.start_time}</a></td><td>${content.tour(b.tour_slug)?.i18n.it.title}</td><td class="num">${partyCompact(partyOfBooking(b))}</td><td><span class="chip ${chip(b.status)}">${statusLabel(b)}</span></td><td class="num">${formatMoney(b.total_cents, 'it', b.currency)}</td></tr>`)}</tbody></table></div>`
-  : html`<p class="muted">Ancora nessuna prenotazione.</p>`}`;
+  : html`<p class="muted">Ancora nessuna prenotazione.</p>`}
+
+<h2 class="h-sub spaced">Eliminare l’agenzia</h2>
+<div class="card pad">
+${blockers.length
+  ? html`<p class="muted">Non si può eliminare: ha ${blockers.map((b) => `${b.n} ${b.label}`).join(', ')}, che restano nei conti. Per toglierle l’accesso metti lo stato su <strong>Sospesa</strong>.</p>`
+  : html`<p class="muted">Per un’agenzia creata per prova, senza prenotazioni né fatture. Cancella l’account con il suo accesso, i collaboratori e i preventivi che aveva preparato. Non si può annullare.</p>
+  <form method="post" action="/admin/partners/${a.id}/delete" data-confirm="Eliminare ${a.company}? Cancello l’account e il suo accesso: non si può annullare."><button class="btn btn-link-danger" type="submit">Elimina questa agenzia</button></form>`}
+</div>`;
   return adminLayout(ctx, { title: a.company, active: '/admin/partners', body, flash, error, scripts: `<script src="/js/admin-partner.js?v=${app.assetVersion}" defer></script><script src="/js/b2b-register.js?v=${app.assetVersion}" defer></script>` });
 }
