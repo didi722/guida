@@ -163,8 +163,8 @@ export async function renderGuideQuotePdf(app, data, computed) {
   if (quoteNo(data.blockSeries)) meta.unshift([t('gq.number'), quoteNo(data.blockSeries)]);
   if (data.pax) meta.push([t('s.guests'), String(data.pax)]);
   if (data.validUntil) meta.push([t('quote.valid'), fmtDate(data.validUntil, lang, 'long')]);
-  keyValueRows(doc, meta, { labelW: 130, pad: 5 });
-  doc.moveDown(0.6);
+  keyValueRows(doc, meta, { labelW: 130, pad: 7 });
+  doc.moveDown(1.8);
 
   const col = { day: PAGE.m, what: PAGE.m + 112, price: PAGE.m + CW - 78 };
   const whatW = col.price - col.what - 12;
@@ -236,18 +236,18 @@ export async function renderGuideQuotePdf(app, data, computed) {
   doc.font('B').fontSize(9).fillColor(C.bronze).text(fold(t('quote.total').toUpperCase()), PAGE.m + 16, top + 15, { characterSpacing: 1.2, lineBreak: false });
   doc.font('B').fontSize(18).fillColor(C.ink).text(money(computed.totalCents), PAGE.m, top + 10, { width: CW - 16, align: 'right', lineBreak: false });
   doc.x = PAGE.m;
-  doc.y = top + 40 + 12;
+  doc.y = top + 40 + 28;
 
   const inv = cfg.invoice;
   const notes = [data.notes, inv.vatBp === 0 ? t('ratesheet.noVat') : t('hourly.note.vatExc'), ...(inv.contributionPercent > 0 ? [t('hourly.note.rivalsa', { pct: inv.contributionPercent })] : [])].filter(Boolean);
   ensure(doc, 20 + notes.length * 18);
   doc.font('B').fontSize(8).fillColor(C.bronze).text(fold(t('gq.notes').toUpperCase()), PAGE.m, doc.y, { width: CW, characterSpacing: 1.1 });
-  doc.moveDown(0.4);
+  doc.moveDown(1);
   for (const n of notes) {
     doc.font('R').fontSize(10).fillColor(C.text).text(fold(n), PAGE.m, doc.y, { width: CW, lineGap: 2 });
-    doc.moveDown(0.35);
+    doc.moveDown(0.9);
   }
-  doc.moveDown(0.3);
+  doc.moveDown(1);
   doc.font('R').fontSize(9).fillColor(C.muted).text(fold(t('quote.operator', { name: cfg.site.name })), PAGE.m, doc.y, { width: CW });
   return finishDoc(doc, app, lang);
 }
