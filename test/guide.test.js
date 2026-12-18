@@ -52,7 +52,7 @@ test('guida: i nomi di pulsanti e schede citati nella guida esistono nel pannell
   const missing = LABELS.filter((l) => !sources.includes(l) && !sources.replace(/ /g, ' ').includes(l));
   assert.deepEqual(missing, [], 'etichette non trovate nel codice: la guida o il pannello sono cambiati');
   // le voci del menu citate nella guida sono quelle del pannello
-  for (const [group, tabs] of [['Agenda', ['Agenda', 'Prenotazioni', 'Programmi', 'Disponibilità']], ['Commerciale', ['Oggi', 'Contatti', 'Coda email', 'Modelli', 'Demo']], ['Clienti', ['Partner', 'Sconti', 'Feedback']], ['Conti', ['Fatture', 'Statistiche']], ['Sito', ['Tour B2C', 'Tour B2B', 'Listino', 'Tariffe a ore', 'Blog', 'Pagine', 'Testi', 'Immagini', 'Periodi', 'Impostazioni']], ['Aiuto', ['Guida', 'Backup', 'Sicurezza', 'Posta inviata']]]) {
+  for (const [group, tabs] of [['Agenda', ['Agenda', 'Prenotazioni', 'Preventivi', 'Disponibilità']], ['Commerciale', ['Oggi', 'Contatti', 'Coda email', 'Modelli', 'Demo']], ['Clienti', ['Partner', 'Sconti', 'Feedback']], ['Conti', ['Fatture', 'Statistiche']], ['Sito', ['Tour B2C', 'Tour B2B', 'Listino', 'Tariffe a ore', 'Blog', 'Pagine', 'Testi', 'Immagini', 'Periodi', 'Impostazioni']], ['Aiuto', ['Guida', 'Backup', 'Sicurezza', 'Posta inviata']]]) {
     assert.match(guide, new RegExp(`\\*\\*${group}\\*\\*`), group);
     for (const t of tabs) assert.ok(guide.includes(t), `${group} › ${t}`);
     assert.ok(sources.includes(`'${group}'`), `gruppo «${group}» nel menu`);
