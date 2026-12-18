@@ -451,7 +451,7 @@ test('preventivo accettato online: l’agenzia lo vede come «preventivo» (PV-�
     assert.ok(page.includes('PV-A1B2C3'));
     assert.match(page, /Accetta il preventivo/);
     assert.doesNotMatch(page, /Codice richiesta|Accetta la proposta|La tua richiesta/);
-    assert.match(await (await fetch(s.base + '/it/b2b/programs', { headers: { cookie: ck } })).text(), /Programmi e preventivi[^]*PV-A1B2C3|Gruppo Hoffmann[^]*Preventivo pronto/);
+    assert.match(await (await fetch(s.base + '/it/b2b/programs', { headers: { cookie: ck } })).text(), /Programmi su misura[^]*PV-A1B2C3|Gruppo Hoffmann[^]*Preventivo pronto/);
     // il PDF della pagina pubblica è il preventivo
     const pdf = await fetch(s.base + `/it/programs/${pr.ref}/proposal.pdf?t=${pr.token}`);
     assert.equal(pdf.status, 200);

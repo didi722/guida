@@ -688,7 +688,7 @@ test('«Da fare» in panoramica: opzioni che scadono, telefono mancante, date li
     app.db.prepare("UPDATE waitlist SET status = 'waiting'").run();
     assert.doesNotMatch(await home(), /Si è liberata una data/);
     // il collegamento ai programmi è tra quelli piccoli, non nella barra
-    assert.match(await home(), /<p class="home-more">[^]*<a href="\/it\/b2b\/programs">Programmi e preventivi<\/a>/);
+    assert.match(await home(), /<p class="home-more">[^]*<a href="\/it\/b2b\/programs">Programmi su misura<\/a>/);
     assert.ok(!navOf(await (await f('/it/b2b/account')).text()).includes('/b2b/programs'));
   } finally {
     s.close();

@@ -91,7 +91,7 @@ test('dal pacchetto al preventivo: pagine, errori del modulo e scheda', async ()
     assert.match(page, /<h1>Preventivi per i tuoi clienti<\/h1>/);
     assert.match(page, /Nessun preventivo ancora/);
     assert.match(page, /href="\/it\/b2b\/quotes\/new">Prepara un preventivo<\/a>/);
-    assert.match(await text(await owner('/it/b2b/account')), /href="\/it\/b2b\/quotes">Preventivi<\/a>/, 'dalla panoramica');
+    assert.match(await text(await owner('/it/b2b/account')), /href="\/it\/b2b\/quotes">Preventivi per i tuoi clienti<\/a>/, 'dalla panoramica');
     page = await text(await owner('/it/b2b/quotes/new'));
     assert.match(page, /Il pacchetto è vuoto: aggiungi dei servizi prima di preparare un preventivo\./);
     assert.equal((await owner('/it/b2b/quotes', form(QUOTE()))).status, 400, 'senza servizi non si prepara');

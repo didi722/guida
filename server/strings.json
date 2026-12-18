@@ -3480,10 +3480,10 @@
   "パスワードを設定する"
  ],
  "quotes.nav": [
-  "Preventivi",
-  "Quotes",
-  "Presupuestos",
-  "見積書"
+  "Preventivi per i tuoi clienti",
+  "Quotes for your clients",
+  "Presupuestos para tus clientes",
+  "お客様向け見積書"
  ],
  "quotes.title": [
   "Preventivi per i tuoi clienti",
@@ -3498,10 +3498,10 @@
   "パッケージのサービスから見積書を作成し、お客様にメールで送って、オンラインで承認してもらえます。予約または仮押さえをするまで、日程は確保されません。"
  ],
  "quotes.empty": [
-  "Nessun preventivo ancora: aggiungi dei servizi al pacchetto e tocca «Prepara un preventivo».",
-  "No quotes yet: add services to your package and tap “Prepare a quote”.",
-  "Aún no hay presupuestos: añade servicios al paquete y toca «Preparar un presupuesto».",
-  "見積書はまだありません。パッケージにサービスを追加して「見積書を作成」をタップしてください。"
+  "Nessun preventivo ancora. Scegli un servizio, tocca «Aggiungi al pacchetto» e poi «Prepara un preventivo».",
+  "No quotes yet. Pick a service, tap “Add to package”, then “Prepare a quote”.",
+  "Aún no hay presupuestos. Elige un servicio, toca «Añadir al paquete» y después «Preparar un presupuesto».",
+  "見積書はまだありません。サービスを選び、「パッケージに追加」をタップしてから「見積書を作成」をタップしてください。"
  ],
  "quotes.fromCart": [
   "Prepara un preventivo",
@@ -10512,15 +10512,21 @@
   "お見積りを開く"
  ],
  "pg.agency.listTitle": [
-  "Programmi e preventivi",
-  "Programmes and quotes",
-  "Programas y presupuestos",
-  "プログラムとお見積り"
+  "Programmi su misura",
+  "Tailor-made programmes",
+  "Programas a medida",
+  "オーダーメイドプログラム"
  ],
  "pg.q.days": [
   "Servizi",
   "Services",
   "Servicios",
   "サービス内容"
+ ],
+ "booking.contactForCancel": [
+  "Per annullare scrivimi:",
+  "To cancel, write to me:",
+  "Para cancelar, escríbeme:",
+  "キャンセルは、こちらまでご連絡ください："
  ]
 }
