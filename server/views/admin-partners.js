@@ -207,7 +207,7 @@ ${bookings.length
 <div class="card pad">
 ${blockers.length
   ? html`<p class="muted">Non si può eliminare: ha ${blockers.map((b) => `${b.n} ${b.label}`).join(', ')}, che restano nei conti. Per toglierle l’accesso metti lo stato su <strong>Sospesa</strong>.</p>`
-  : html`<p class="muted">Per un’agenzia creata per prova, senza prenotazioni né fatture. Cancella l’account con il suo accesso, i collaboratori e i preventivi che aveva preparato. Non si può annullare.</p>
+  : html`<p class="muted">Per un’agenzia creata per prova, senza prenotazioni né fatture. Cancella l’account con il suo accesso, i collaboratori e i preventivi che aveva preparato, più le prenotazioni già rilasciate o annullate senza pagamento e i programmi mai accettati. Non si può annullare.</p>
   <form method="post" action="/admin/partners/${a.id}/delete" data-confirm="Eliminare ${a.company}? Cancello l’account e il suo accesso: non si può annullare."><button class="btn btn-link-danger" type="submit">Elimina questa agenzia</button></form>`}
 </div>`;
   return adminLayout(ctx, { title: a.company, active: '/admin/partners', body, flash, error, scripts: `<script src="/js/admin-partner.js?v=${app.assetVersion}" defer></script><script src="/js/b2b-register.js?v=${app.assetVersion}" defer></script>` });

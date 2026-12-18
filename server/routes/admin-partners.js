@@ -37,7 +37,7 @@ const ERR = {
   count: `Al massimo ${MAX_TIERS} scaglioni.`,
   copy: 'Scegli il partner da cui copiare.',
   transfer: 'Giorni di attesa del bonifico: scrivi un numero intero da 1 a 14 oppure lascia vuoto.',
-  hasHistory: 'Questa agenzia ha prenotazioni, fatture o programmi: non si può eliminare. Mettila su «Sospesa».',
+  hasHistory: 'Questa agenzia ha prenotazioni attive o pagate, fatture o programmi accettati: non si può eliminare. Mettila su «Sospesa».',
   options: 'Durata e numero di opzioni: scrivi numeri interi (durata da 1 a 90 giorni, opzioni da 0 a 100) oppure lascia vuoto.',
   ...Object.fromEntries(['country', 'address', 'zip', 'city', 'province', 'taxCode', 'pec', 'sdi'].map((k) => [`billing-${k}`, `Dati di fatturazione non salvati: ${makeT('it')(`err.${k}`)}`])),
 };
