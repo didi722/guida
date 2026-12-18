@@ -62,3 +62,23 @@ test('una migrazione che fallisce non lascia il database a metà', () => {
   const cols = db.prepare('PRAGMA table_info(accounts)').all().map((c) => c.name);
   assert.ok(!cols.includes('billing_json'));
 });
+
+test('v52: i preventivi che esistevano solo come proposta dell’agenzia tornano in «Preventivi creati» (anche archiviati), senza doppioni', () => {
+  const db = new DatabaseSync(':memory:');
+  for (let i = 0; i < 51; i++) {
+    db.exec(MIGRATIONS[i]);
+    db.exec(`PRAGMA user_version = ${i + 1}`);
+  }
+  const quote = JSON.stringify({ data: { name: 'Gruppo Sadot', clientRef: 'Sadot', validUntil: '2027-03-19', rows: [] }, computed: { rows: [], extras: [], totalCents: 64000, errors: [] } });
+  const add = db.prepare(`INSERT INTO programs(ref, token, name, email, participants, status, quote_series, quote_json, total_cents, valid_until, created_at, updated_at) VALUES(?, ?, 'Cinzia', 'c@example.com', 12, ?, ?, ?, 64000, '2027-03-19', '2026-12-18T10:00:00Z', '2026-12-18T10:00:00Z')`);
+  add.run('PR-AAAAAA', 't1', 'quoted', '9d076f000000', quote);
+  add.run('PR-BBBBBB', 't2', 'closed', 'aaaaaa000000', quote); // l'archiviato di prova
+  db.prepare(`INSERT INTO programs(ref, token, name, email, participants, created_at, updated_at) VALUES('PR-CCCCCC', 't3', 'Altro', 'a@example.com', 2, 'x', 'x')`).run(); // un programma vero: non c'entra
+  migrate(db);
+  const rows = db.prepare('SELECT * FROM guide_quotes ORDER BY series').all();
+  assert.deepEqual(rows.map((r) => r.series), ['9d076f000000', 'aaaaaa000000']);
+  assert.equal(rows[0].name, 'Gruppo Sadot');
+  assert.equal(rows[0].total_cents, 64000);
+  assert.equal(JSON.parse(rows[0].data_json).validUntil, '2027-03-19');
+  assert.equal(rows[0].valid_until, '2027-03-19');
+});
