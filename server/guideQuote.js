@@ -17,6 +17,13 @@ export const MAX_EXTRAS = 4;
 const arr = (v) => [].concat(v ?? []).map(String);
 const hoursNum = (v) => Number.parseFloat(String(v ?? '').trim().replace(',', '.'));
 
+/** Nelle note «{data}» diventa la data «Valido fino al»; senza data le righe che la usano si tolgono. */
+export function resolveNotes(text, validUntil) {
+  if (!text.includes('{data}')) return text;
+  if (!validUntil) return text.split('\n').filter((l) => !l.includes('{data}')).join('\n').trim();
+  return text.replaceAll('{data}', fmtDate(validUntil, 'it', 'date'));
+}
+
 /** Il modulo → dati puliti; le righe senza data né servizio né prezzo sono vuote e si ignorano. */
 export function parseQuoteForm(body = {}, { nowMs = Date.now() } = {}) {
   const col = (k) => arr(body[k]);
@@ -32,6 +39,7 @@ export function parseQuoteForm(body = {}, { nowMs = Date.now() } = {}) {
   const xp = col('x_price');
   const extras = Array.from({ length: Math.min(MAX_EXTRAS, Math.max(xd.length, xp.length)) }, (_, i) => ({ desc: cleanText(xd[i], 200), price: (xp[i] ?? '').trim() })).filter((x) => x.desc || x.price);
   const pax = Number.parseInt(body.pax, 10);
+  const rawNotes = String(body.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 1500);
   return {
     agency: body.agency ? Number(body.agency) : null,
     name: cleanText(body.name, 160),
@@ -41,10 +49,12 @@ export function parseQuoteForm(body = {}, { nowMs = Date.now() } = {}) {
     validUntil: isDate(body.validUntil) ? body.validUntil : '',
     clientRef: cleanText(body.clientRef, 120),
     waiveAll: body.waiveAll === '1' || body.waiveAll === 'on',
+    sendMail: body.sendMail === '1',
     publish: body.publish === '1' || body.publish === 'on',
     block: body.block === '1' || body.block === 'on',
     blockSeries: /^[0-9a-f]{12}$/.test(String(body.blockSeries ?? '')) ? String(body.blockSeries) : '',
-    notes: String(body.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 1500),
+    notesRaw: rawNotes,
+    notes: resolveNotes(rawNotes, isDate(body.validUntil) ? body.validUntil : ''),
     rows: rows.filter((r) => !r.empty),
     extras,
     today: nowRome(nowMs).date,

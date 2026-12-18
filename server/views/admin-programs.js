@@ -162,7 +162,11 @@ ${anyConflict && p.status !== 'declined' && p.status !== 'closed' ? html`<div cl
     <p class="btn-row"><a class="btn btn-outline btn-sm" href="${publicUrl}" target="_blank" rel="noopener">Apri come la vede il cliente</a>${days.length ? html`<a class="btn btn-outline btn-sm" href="/admin/programs/${p.id}/proposal.pdf">PDF della proposta</a>` : ''}</p>
 
     <div class="actions-stack">
-      ${['new', 'quoted'].includes(p.status) && days.length
+      ${['new', 'quoted'].includes(p.status) && p.quote_json
+        ? html`<form method="post" action="/admin/programs/${p.id}/quote-accept" class="form" data-confirm="Segnare il preventivo come accettato? I servizi diventano prenotazioni dell’agenzia, con le condizioni di annullo di sempre.">
+        <label class="check"><input type="checkbox" name="sendMail" value="1"> Manda all’agenzia la conferma per email</label>
+        <button class="btn btn-gold btn-sm" type="submit">L’agenzia ha accettato (telefono/email) → crea le prenotazioni</button></form>`
+        : ['new', 'quoted'].includes(p.status) && days.length
         ? html`<form method="post" action="/admin/programs/${p.id}/accept" class="form" data-confirm="Registrare l’accettazione a nome del cliente?">
         <label class="check"><input type="checkbox" name="force" value="1"> Ignora le sovrapposizioni in calendario</label>
         <button class="btn btn-outline btn-sm" type="submit">Il cliente ha accettato (telefono/email)</button></form>`

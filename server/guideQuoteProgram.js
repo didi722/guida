@@ -39,6 +39,7 @@ export function publishQuoteAsProgram(app, { series, account, data, computed }, 
     title: data.name ? `Preventivo · ${data.name}` : 'Preventivo', intro: '', notes, depositPercent: 0, validUntil: data.validUntil, holdDates: data.block,
     totalCents: computed.totalCents, days,
   }, { strict: true, nowMs });
+  db.prepare('UPDATE programs SET quote_json = ? WHERE id = ?').run(JSON.stringify({ data, computed }), p.id);
   markQuoted(app, p.id, nowMs);
   const fresh = getProgram(db, p.id);
   const conflicts = data.block ? programDays(db, p.id).reduce((n, d) => n + (dayConflicts(app, d, { ignoreProgramId: p.id, nowMs }).length ? 1 : 0), 0) : 0;
