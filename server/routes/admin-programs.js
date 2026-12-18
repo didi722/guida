@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import { ProgramError, createProgramRequest, dayConflicts, getProgram, programDays, saveProposal, setProgramStatus } from '../programs.js';
 import { programUrl } from '../emails.js';
@@ -8,7 +9,8 @@ import { send, sendPdf } from '../http.js';
 import { optionalPhone } from '../countries.js';
 import { renderProposalPdf } from '../pdf.js';
 import { programDetailPage, programsAdminPage } from '../views/admin-programs.js';
-import { computeQuote, defaultValidUntil, parseQuoteForm, renderGuideQuotePdf } from '../guideQuote.js';
+import { computeQuote, defaultValidUntil, parseQuoteForm, quoteBlocks, renderGuideQuotePdf } from '../guideQuote.js';
+import { LIVE_BOOKING_SQL } from '../availability.js';
 import { guideQuotePage } from '../views/admin-quote.js';
 import { nowRome } from '../time.js';
 
@@ -90,6 +92,7 @@ export function adminProgramsRouter(app) {
   r.get('/quote', (req, res) => {
     const values = parseQuoteForm({});
     values.validUntil = defaultValidUntil(nowRome().date);
+    values.blockSeries = crypto.randomBytes(6).toString('hex');
     values.notes = 'Non inclusi: trasporti (taxi acqueo, bus), ingressi ai monumenti e mance.';
     send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values }));
   });
@@ -110,11 +113,28 @@ export function adminProgramsRouter(app) {
     const account = values.agency ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(values.agency) : null;
     const computed = computeQuote(app, values, account);
     if (values.agency && !account) computed.errors.unshift('L’azienda scelta non è tra i partner approvati.');
+    // «blocca nelle mie disponibilità»: le ore dei servizi diventano impegni privati in agenda. Il gruppo (series) del modulo permette di
+    // rifare il blocco se cambi le ore e di toglierlo se togli la spunta, senza doppioni.
+    if (!values.blockSeries) values.blockSeries = crypto.randomBytes(6).toString('hex');
+    let blocked = null;
+    if (!computed.errors.length) {
+      db.prepare("DELETE FROM blocks WHERE series = ? AND kind = 'private' AND note LIKE 'Preventivo%'").run(values.blockSeries);
+      if (values.block) {
+        const now = new Date().toISOString();
+        let over = 0;
+        const list = quoteBlocks(values, computed);
+        for (const b of list) {
+          db.prepare("INSERT INTO blocks(date, start_time, end_time, note, title, details, kind, series, created_at) VALUES(?,?,?,?,?,?,'private',?,?)").run(b.date, b.start, b.end, b.title, b.title, b.details || null, values.blockSeries, now);
+          over += db.prepare(`SELECT COUNT(*) n FROM bookings WHERE date = ? AND ${LIVE_BOOKING_SQL} AND start_time < ? AND end_time > ?`).get(b.date, now, now, b.end, b.start).n;
+        }
+        blocked = { days: list.length, over };
+      }
+    }
     if (req.body.action === 'pdf' && !computed.errors.length) {
       const name = (values.name || 'agenzia').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agenzia';
       return sendPdf(res, await renderGuideQuotePdf(app, values, computed), `preventivo-${name}.pdf`, { download: true });
     }
-    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors }), computed.errors.length ? 400 : 200);
+    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors, blocked }), computed.errors.length ? 400 : 200);
   });
 
   r.post('/programs', form, (req, res) => {

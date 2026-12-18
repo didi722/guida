@@ -124,3 +124,35 @@ test('Pannello: pagina del preventivo (solo da loggati), calcolo e scarico del P
     s.close();
   }
 });
+
+test('preventivo: la spunta «blocca» toglie le ore dalle disponibilità (tutto il giorno senza orario), senza doppioni', async () => {
+  const s = await start();
+  try {
+    const post = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
+    const list = () => s.app.db.prepare("SELECT date, start_time, end_time, title, kind, series FROM blocks ORDER BY date").all();
+    const body = { ...BODY, r_start: ['14:00', '', '09:30'], action: 'calc' };
+    // senza spunta non si blocca nulla
+    await post(body);
+    assert.equal(list().length, 0);
+    const page = await (await fetch(s.base + '/admin/quote', { headers: { cookie: s.cookie } })).text();
+    const series = page.match(/name="blockSeries" value="([0-9a-f]{12})"/)?.[1];
+    assert.ok(series, 'il modulo porta il gruppo del blocco');
+    const res = await post({ ...body, block: '1', blockSeries: series });
+    assert.match(await res.text(), /3 servizi bloccati/);
+    assert.deepEqual(list().map((b) => [b.date, b.start_time, b.end_time, b.kind]), [
+      ['2027-07-03', '14:00', '16:00', 'private'],
+      ['2027-07-04', '00:00', '23:59', 'private'],
+      ['2027-07-05', '09:30', '15:30', 'private'],
+    ]);
+    assert.match(list()[0].title, /Preventivo · Agenzia Cinzia/);
+    // di nuovo (anche col PDF) → sempre tre, non sei; con ore cambiate si aggiorna
+    assert.equal((await post({ ...body, block: '1', blockSeries: series, action: 'pdf', r_hours: ['2', '5', '4'] })).status, 200);
+    assert.deepEqual(list().map((b) => b.end_time), ['16:00', '23:59', '13:30']);
+    // tolta la spunta → il blocco sparisce; un impegno privato diverso resta
+    s.app.db.prepare("INSERT INTO blocks(date, start_time, end_time, note, kind, series, created_at) VALUES('2027-07-03','10:00','11:00','Dentista','private',?, 'x')").run(series);
+    await post({ ...body, blockSeries: series });
+    assert.deepEqual(list().map((b) => b.start_time), ['10:00']);
+  } finally {
+    s.close();
+  }
+});
