@@ -94,6 +94,9 @@
       list.appendChild(line);
     });
     box.appendChild(list);
+    if (data.conflicts && data.conflicts.length) {
+      var w = document.createElement('p'); w.className = 'small field-error'; w.textContent = '⚠ Già occupato in agenda: ' + data.conflicts.join('; '); box.appendChild(w);
+    }
     var sum = document.createElement('p');
     sum.className = 'small';
     var strong = document.createElement('strong');
@@ -111,6 +114,7 @@
     if (!date || !hours) { render(row, null); return; }
     var body = new URLSearchParams();
     body.set('date', date); body.set('start', val(row, 'r_start')); body.set('service', val(row, 'r_service')); body.set('hours', hours); body.set('price', val(row, 'r_price'));
+    body.set('series', (form.querySelector('[data-series]') || {}).value || '');
     body.set('pax', (form.querySelector('[name="pax"]') || {}).value || '');
     body.set('agency', (form.querySelector('[name="agency"]') || {}).value || '');
     // il calcolo parte sempre senza abbuoni: le voci abbuonate si segnano qui e si tolgono dal totale
