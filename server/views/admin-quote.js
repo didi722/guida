@@ -1,0 +1,60 @@
+// Agenda › Programmi › Preventivo per un'agenzia: la richiesta arrivata per email diventa un PDF con il dettaglio dei costi.
+import { html, raw } from '../html.js';
+import { LANGS, LANG_META } from '../langs.js';
+import { HOUR_STEP, MAX_HOURS, SERVICES } from '../rates.js';
+import { MAX_EXTRAS, MAX_ROWS } from '../guideQuote.js';
+import { formatMoney } from '../util.js';
+import { adminLayout } from './admin.js';
+
+const SERVICE_NAME = { guide: 'Guida', assistant: 'Assistente in loco', leader: 'Tour leader', meetgreet: 'Meet & greet' };
+const eur = (c) => formatMoney(c, 'it');
+const sel = (c) => (c ? raw('selected') : '');
+const HOURS = Array.from({ length: MAX_HOURS / HOUR_STEP }, (_, i) => (i + 1) * HOUR_STEP);
+const hoursText = (h) => String(h).replace('.', ',');
+
+/**
+ * @param {object} o agencies (elenco), values (i campi del modulo già puliti), computed (risultato di computeQuote o null), errors, rowsShown
+ */
+export function guideQuotePage(ctx, { agencies, values, computed = null, errors = [] }) {
+  const v = values;
+  const rows = Array.from({ length: MAX_ROWS }, (_, i) => v.rows[i] ?? { date: '', start: '', service: 'guide', hours: '', desc: '', price: '' });
+  const extras = Array.from({ length: MAX_EXTRAS }, (_, i) => v.extras[i] ?? { desc: '', price: '' });
+  const shown = Math.max(3, v.rows.length + (computed ? 1 : 0));
+  const result = (i) => computed?.rows.find((r) => r.no === i + 1 && r.ok);
+  const body = html`
+<p class="back-link"><a href="/admin/programs">← Programmi</a></p>
+<p class="muted">Una richiesta arrivata per email: scegli i servizi, il sito calcola il prezzo dal tuo listino agenzie (festivi, notturno e auricolari compresi) e scarichi il PDF con il dettaglio dei costi, da allegare alla tua risposta. Non invia nulla e non salva nulla.</p>
+${errors.length ? html`<div class="notice notice-error" role="alert"><ul class="plain">${errors.map((e) => html`<li>${e}</li>`)}</ul></div>` : ''}
+<form method="post" action="/admin/quote" class="card pad form" data-quote-form>
+  <h2>A chi</h2>
+  <div class="form-grid">
+    <label class="field"><span class="label">Azienda cliente <em>(agenzia registrata come partner: usa le sue tariffe)</em></span><select name="agency" data-agency><option value="">— nessuna —</option>${agencies.map((a) => html`<option value="${a.id}" data-company="${a.company}" data-contact="${a.contact_name ?? ''}" data-lang="${a.lang ?? ''}" ${sel(String(v.agency ?? '') === String(a.id))}>${a.company}${a.discount_percent > 0 || a.has_own_rates ? ' · tariffe dedicate' : ''}</option>`)}</select></label>
+    <label class="field"><span class="label">Intestato a</span><input name="name" maxlength="160" value="${v.name}" placeholder="Nome dell’agenzia o del cliente"></label>
+    <label class="field"><span class="label">Referente</span><input name="contact" maxlength="120" value="${v.contact}"></label>
+    <label class="field"><span class="label">Lingua del PDF</span><select name="lang">${LANGS.map((l) => html`<option value="${l}" ${sel(v.lang === l)}>${LANG_META[l].name}</option>`)}</select></label>
+    <label class="field"><span class="label">Persone <em>(servono per gli auricolari)</em></span><input name="pax" inputmode="numeric" maxlength="3" value="${v.pax || ''}"></label>
+    <label class="field"><span class="label">Valido fino al</span><input type="date" name="validUntil" value="${v.validUntil}"></label>
+    <label class="field"><span class="label">Riferimento pratica <em>(facoltativo)</em></span><input name="clientRef" maxlength="120" value="${v.clientRef}"></label>
+  </div>
+  <h2>Servizi</h2>
+  <p class="small muted">Ogni riga è un servizio. L’<strong>orario di inizio</strong> serve solo per il supplemento notturno. Con un <strong>prezzo concordato</strong> il listino non si usa per quella riga.</p>
+  ${rows.map((r, i) => html`<div class="card pad quote-row" ${i >= shown ? raw('data-extra hidden') : ''}>
+    <div class="form-grid">
+      <label class="field"><span class="label">Data</span><input type="date" name="r_date" value="${r.date}"></label>
+      <label class="field"><span class="label">Inizio</span><input type="time" name="r_start" value="${r.start}"></label>
+      <label class="field"><span class="label">Servizio</span><select name="r_service">${SERVICES.map((s) => html`<option value="${s}" ${sel(r.service === s)}>${SERVICE_NAME[s]}</option>`)}</select></label>
+      <label class="field"><span class="label">Ore</span><select name="r_hours"><option value="">—</option>${HOURS.map((h) => html`<option value="${hoursText(h)}" ${sel(hoursText(h) === String(r.hours).replace('.', ','))}>${hoursText(h)}</option>`)}</select></label>
+      <label class="field field-wide"><span class="label">Descrizione <em>(compare nel PDF)</em></span><input name="r_desc" maxlength="300" value="${r.desc}"></label>
+      <label class="field"><span class="label">Prezzo concordato (€) <em>(facoltativo)</em></span><input name="r_price" inputmode="decimal" value="${r.price}"></label>
+    </div>
+    ${result(i) ? html`<p class="small"><strong>${eur(result(i).totalCents)}</strong>${result(i).lines.length > 1 ? html` · ${result(i).lines.map((l) => `${l.label}: ${eur(l.cents)}`).join(' · ')}` : ''}${result(i).listCents != null && result(i).listCents !== result(i).totalCents ? html` <span class="muted">(da listino: ${eur(result(i).listCents)})</span>` : ''}</p>` : ''}
+  </div>`)}
+  <p class="btn-row"><button class="btn btn-outline btn-sm" type="button" data-add-row hidden>+ Aggiungi un servizio</button></p>
+  <h2>Altre voci <em class="muted small">(facoltative: un importo qualsiasi, per esempio auricolari o biglietti)</em></h2>
+  <div class="form-grid">${extras.map((x) => html`<label class="field field-wide"><span class="label">Descrizione</span><input name="x_desc" maxlength="200" value="${x.desc}"></label><label class="field"><span class="label">Importo (€)</span><input name="x_price" inputmode="decimal" value="${x.price}"></label>`)}</div>
+  <label class="field"><span class="label">Note nel PDF <em>(cosa non è incluso, condizioni…)</em></span><textarea name="notes" rows="4" maxlength="1500">${v.notes}</textarea></label>
+  ${computed ? html`<div class="card pad quote-total"><span class="label">Totale</span> <strong class="num">${eur(computed.totalCents)}</strong></div>` : ''}
+  <div class="btn-row"><button class="btn btn-outline" type="submit" name="action" value="calc">Calcola</button><button class="btn btn-gold" type="submit" name="action" value="pdf">Scarica il PDF</button></div>
+</form>`;
+  return adminLayout(ctx, { title: 'Preventivo per un’agenzia', active: '/admin/programs', body, scripts: `<script src="/js/admin-quote.js?v=${ctx.app.assetVersion}" defer></script>` });
+}

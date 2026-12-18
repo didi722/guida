@@ -10324,5 +10324,41 @@
   "Next article",
   "Artículo siguiente",
   "次の記事"
+ ],
+ "gq.for": [
+  "Preventivo per {name}",
+  "Quote for {name}",
+  "Presupuesto para {name}",
+  "{name} 様へのお見積り"
+ ],
+ "gq.colService": [
+  "Servizio",
+  "Service",
+  "Servicio",
+  "サービス"
+ ],
+ "gq.agreed": [
+  "Prezzo concordato",
+  "Agreed price",
+  "Precio acordado",
+  "ご相談の価格"
+ ],
+ "gq.extra": [
+  "Altre voci",
+  "Other items",
+  "Otros conceptos",
+  "その他"
+ ],
+ "gq.notes": [
+  "Note",
+  "Notes",
+  "Notas",
+  "備考"
+ ],
+ "gq.issued": [
+  "Emesso il",
+  "Issued on",
+  "Emitido el",
+  "発行日"
  ]
 }

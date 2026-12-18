@@ -8,6 +8,9 @@ import { send, sendPdf } from '../http.js';
 import { optionalPhone } from '../countries.js';
 import { renderProposalPdf } from '../pdf.js';
 import { programDetailPage, programsAdminPage } from '../views/admin-programs.js';
+import { computeQuote, defaultValidUntil, parseQuoteForm, renderGuideQuotePdf } from '../guideQuote.js';
+import { guideQuotePage } from '../views/admin-quote.js';
+import { nowRome } from '../time.js';
 
 const FLASH = {
   created: 'Programma creato: prepara la proposta qui sotto.',
@@ -80,6 +83,26 @@ export function adminProgramsRouter(app) {
     const items = db.prepare(`SELECT * FROM programs WHERE ${where[tab]} ORDER BY ${tab === 'archive' ? 'updated_at DESC' : "COALESCE(date_from, '9999') ASC, created_at DESC"} LIMIT 300`).all();
     const agencies = db.prepare("SELECT id, company, contact_name, email, phone, lang FROM accounts WHERE status = 'approved' ORDER BY company COLLATE NOCASE").all();
     send(res, programsAdminPage(ctxOf(req), { tab, items, counts, agencies, flash: flash(req), error: errOf(req) }));
+  });
+
+  // ───── preventivo per un'agenzia (richiesta arrivata per email): calcolo dal listino e PDF col dettaglio ─────
+  const agenciesForQuote = () => db.prepare("SELECT id, company, contact_name, lang, discount_percent, (hourly_prices_json IS NOT NULL AND hourly_prices_json != '') AS has_own_rates FROM accounts WHERE status = 'approved' ORDER BY company COLLATE NOCASE").all();
+  r.get('/quote', (req, res) => {
+    const values = parseQuoteForm({});
+    values.validUntil = defaultValidUntil(nowRome().date);
+    values.notes = 'Non inclusi: trasporti (taxi acqueo, bus), ingressi ai monumenti e mance.';
+    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values }));
+  });
+  r.post('/quote', form, async (req, res) => {
+    const values = parseQuoteForm(req.body);
+    const account = values.agency ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(values.agency) : null;
+    const computed = computeQuote(app, values, account);
+    if (values.agency && !account) computed.errors.unshift('L’azienda scelta non è tra i partner approvati.');
+    if (req.body.action === 'pdf' && !computed.errors.length) {
+      const name = (values.name || 'agenzia').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agenzia';
+      return sendPdf(res, await renderGuideQuotePdf(app, values, computed), `preventivo-${name}.pdf`);
+    }
+    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors }), computed.errors.length ? 400 : 200);
   });
 
   r.post('/programs', form, (req, res) => {
