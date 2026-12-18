@@ -484,7 +484,7 @@ test('preventivo accettato online: l’agenzia lo vede come «preventivo» (PV-�
     assert.match(done, /Preventivo accettato/);
     assert.ok(done.includes(`/it/packages/${after.quote_result_ref}?t=`), 'link al pacchetto');
     assert.doesNotMatch(done, /Accetta il preventivo/);
-    assert.match(await adminGet('/admin/quotes'), /chip-ok">Accettato/);
+    assert.match(await adminGet('/admin/quotes?tab=accepted'), /chip-ok">Accettato/);
     const detail = await adminGet('/admin/quotes/a1b2c3d4e5f6');
     assert.ok(detail.includes(after.quote_result_ref));
     assert.doesNotMatch(detail, /Segna come accettato/);
@@ -517,13 +517,14 @@ test('preventivo: rifiutato dall’agenzia libera le ore e lo dice; scaduto lo d
     assert.equal(s.app.db.prepare("SELECT show_in_agenda FROM guide_quotes WHERE series = '111111111111'").get().show_in_agenda, 0);
     const declined = s.app.mail.sent.find((m) => m.to === 'guida@example.com');
     assert.match(declined.subject, /Preventivo rifiutato: .*PV-111111/);
-    assert.match(await adminGet('/admin/quotes'), /Rifiutato dall’agenzia/);
+    assert.match(await adminGet('/admin/quotes?tab=archive'), /Rifiutato dall’agenzia/);
+    assert.doesNotMatch(await adminGet('/admin/quotes'), /Rifiutato dall’agenzia/, 'il rifiutato non sta tra quelli da gestire');
     assert.match(await (await fetch(s.base + `/it/programs/${p1.ref}?t=${p1.token}`)).text(), /Preventivo rifiutato/);
 
     // scaduto
     await admin({ ...base, blockSeries: '222222222222', publish: '1' });
     s.app.db.prepare("UPDATE guide_quotes SET valid_until = ? WHERE series = '222222222222'").run(addDays(nowRome().date, -1));
-    assert.match(await adminGet('/admin/quotes'), /chip-err">Scaduto/);
+    assert.match(await adminGet('/admin/quotes?tab=archive'), /chip-err">Scaduto/);
 
     // solo PDF → l'agenzia ha accettato al telefono: dal preventivo creato
     await admin({ ...base, blockSeries: '333333333333' });
@@ -549,7 +550,7 @@ test('preventivo: rifiutato dall’agenzia libera le ore e lo dice; scaduto lo d
     assert.match(await (await fetch(s.base + '/it/b2b/programs', { headers: { cookie: ck } })).text(), /PV-555555/);
     await admin({ ...base, blockSeries: '555555555555', publish: '' });
     assert.doesNotMatch(await (await fetch(s.base + '/it/b2b/programs', { headers: { cookie: ck } })).text(), /PV-555555/);
-    assert.match(await adminGet('/admin/quotes'), /Non più nella sua area/);
+    assert.match(await adminGet('/admin/quotes?tab=archive'), /Non più nella sua area/);
   } finally {
     s.close();
   }

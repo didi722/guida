@@ -7,6 +7,8 @@ const iso = (ms) => new Date(ms).toISOString();
 
 export const gqBySeries = (db, series) => db.prepare('SELECT * FROM guide_quotes WHERE series = ?').get(String(series)) ?? null;
 export const gqList = (db) => db.prepare('SELECT q.*, a.company, (SELECT status FROM programs p WHERE p.quote_series = q.series) AS pstatus FROM guide_quotes q LEFT JOIN accounts a ON a.id = q.account_id ORDER BY q.id DESC LIMIT 200').all();
+/** In quale scheda sta un preventivo: da gestire (aspetta una risposta o è solo PDF ancora valido), accettati, archivio (rifiutato, scaduto, ritirato). */
+export const gqTab = (st) => (st.key === 'accepted' ? 'accepted' : ['sent', 'pdf'].includes(st.key) ? 'open' : 'archive');
 export const gqProgram = (db, series) => db.prepare('SELECT * FROM programs WHERE quote_series = ?').get(String(series)) ?? null;
 export const gqData = (q) => JSON.parse(q.data_json);
 export const gqComputed = (q) => JSON.parse(q.computed_json);
