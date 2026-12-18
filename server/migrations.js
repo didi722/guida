@@ -890,6 +890,11 @@ ALTER TABLE blocks ADD COLUMN until TEXT;           -- ultimo giorno in cui il b
 ALTER TABLE programs ADD COLUMN quote_series TEXT;
 `;
 
+const V48_QUOTE_JSON = `
+-- La fotografia del preventivo da cui nasce un programma-proposta: se l'agenzia accetta al telefono, i servizi diventano prenotazioni.
+ALTER TABLE programs ADD COLUMN quote_json TEXT;
+`;
+
 const V39_INVOICE_BATCHES = `
 -- «Paga tutto lo scaduto»: un solo pagamento con carta per più fatture dell'agenzia. Ogni riga ricorda quanto si chiedeva per fattura,
 -- così, se nel frattempo una è stata saldata in un altro modo, la sua quota si rimborsa.
@@ -1001,6 +1006,8 @@ export const MIGRATIONS = [
   V46_APPT_IN_CALENDAR,
   // v47 — blocchi con scadenza e programma nato da un preventivo
   V47_QUOTE_HOLDS,
+  // v48 — fotografia del preventivo nel programma
+  V48_QUOTE_JSON,
 ];
 
 export function migrate(db) {

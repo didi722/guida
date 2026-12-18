@@ -168,4 +168,9 @@
       if (add) add.hidden = false;
     }
   });
+  // «Segna come accettato»: chiede conferma prima di creare le prenotazioni
+  form.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-confirm-button]');
+    if (b && !window.confirm(b.getAttribute('data-confirm-button'))) e.preventDefault();
+  });
 })();

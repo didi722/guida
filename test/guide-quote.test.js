@@ -221,3 +221,54 @@ test('preventivo: «blocca» con scadenza (si libera dopo la validità) e «most
     s.close();
   }
 });
+
+test('preventivo: le note di partenza dicono che non è vincolante e fino a quando vale; «{data}» segue «Valido fino al»', async () => {
+  const { resolveNotes } = await import('../server/guideQuote.js');
+  assert.equal(resolveNotes('Valido fino a {data}.', '2027-01-15'), 'Valido fino a 15 gennaio 2027.');
+  assert.equal(resolveNotes('Non vincolante.\nValido fino a {data}.\nAltro.', ''), 'Non vincolante.\nAltro.', 'senza data la riga sparisce');
+  const s = await start();
+  try {
+    const page = await (await fetch(s.base + '/admin/quote', { headers: { cookie: s.cookie } })).text();
+    assert.match(page, /Il preventivo non ha valore vincolante ed è valido per i servizi indicati fino a \{data\}\./);
+    const post = await fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ ...BODY, validUntil: '2030-03-05', notes: 'Valido fino a {data}.', action: 'calc' }) });
+    assert.match(await post.text(), /Valido fino a \{data\}\./, 'il modulo conserva il segnaposto per seguire la data');
+    const row = computeQuote(makeApp(), parseQuoteForm({ ...BODY, validUntil: '2030-03-05', notes: 'Valido fino a {data}.' }), null);
+    assert.deepEqual(row.errors, []);
+    assert.equal(parseQuoteForm({ ...BODY, validUntil: '2030-03-05', notes: 'Valido fino a {data}.' }).notes, 'Valido fino a 5 marzo 2030.');
+  } finally {
+    s.close();
+  }
+});
+
+test('preventivo accettato: ogni servizio diventa una prenotazione confermata dell’agenzia (annullo di sempre), senza doppioni e togliendo blocco e proposta', async () => {
+  const { addDays, nowRome } = await import('../server/time.js');
+  const s = await start();
+  try {
+    const hourly = (svc) => s.app.content.tours.find((t) => t.active && t.audience === 'b2b' && t.pricing === 'hourly' && t.service === svc);
+    if (!hourly('guide') || !hourly('assistant')) assert.fail('mancano i servizi a ore nel contenuto di prova');
+    const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', company: 'Top Tours Srl', contact_name: 'Cinzia' });
+    const valid = addDays(nowRome().date, 10);
+    const admin = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
+    const body = { ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], blockSeries: '333333333333', publish: '1', block: '1', action: 'calc' };
+    await admin(body);
+    assert.equal(s.app.db.prepare("SELECT status FROM programs").get().status, 'quoted');
+    // senza orario non si può prenotare
+    const noTime = await admin({ ...body, r_start: ['14:00', '', '09:30'], action: 'accept' });
+    assert.equal(noTime.status, 400);
+    assert.match(await noTime.text(), /orario di inizio/);
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM bookings').get().n, 0);
+    const ok = await admin({ ...body, action: 'accept' });
+    assert.equal(ok.status, 200, (await ok.text()).slice(0, 300));
+    const bs = s.app.db.prepare('SELECT * FROM bookings ORDER BY date').all();
+    assert.equal(bs.length, 3);
+    assert.ok(bs.every((b) => b.account_id === agency.id && b.status === 'confirmed' && b.channel === 'b2b'));
+    assert.deepEqual(bs.map((b) => b.total_cents), [8000 + 4800, 44400, 17400], 'prezzi del preventivo; le voci libere sulla prima');
+    assert.equal(s.app.db.prepare("SELECT status FROM programs").get().status, 'closed', 'la proposta non serve più');
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, 0);
+    // rifarlo non duplica
+    await admin({ ...body, action: 'accept' });
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM bookings').get().n, 3);
+  } finally {
+    s.close();
+  }
+});

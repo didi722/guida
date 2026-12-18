@@ -15,7 +15,7 @@ const hoursText = (h) => String(h).replace('.', ',');
 /**
  * @param {object} o agencies (elenco), values (i campi del modulo già puliti), computed (risultato di computeQuote o null), errors, rowsShown
  */
-export function guideQuotePage(ctx, { agencies, values, computed = null, errors = [], blocked = null, published = null }) {
+export function guideQuotePage(ctx, { agencies, values, computed = null, errors = [], blocked = null, published = null, accepted = null }) {
   const v = values;
   const rows = Array.from({ length: MAX_ROWS }, (_, i) => v.rows[i] ?? { date: '', start: '', service: 'guide', hours: '', desc: '', price: '' });
   const extras = Array.from({ length: MAX_EXTRAS }, (_, i) => v.extras[i] ?? { desc: '', price: '' });
@@ -25,6 +25,7 @@ export function guideQuotePage(ctx, { agencies, values, computed = null, errors 
 <p class="back-link"><a href="/admin/programs">← Programmi</a></p>
 <p class="muted">Una richiesta arrivata per email: scegli i servizi, il sito calcola il prezzo dal tuo listino agenzie (festivi, notturno e auricolari compresi) e scarichi il PDF con il dettaglio dei costi, da allegare alla tua risposta. Non invia nulla e non salva nulla.</p>
 ${errors.length ? html`<div class="notice notice-error" role="alert"><ul class="plain">${errors.map((e) => html`<li>${e}</li>`)}</ul></div>` : ''}
+${accepted ? html`<div class="notice notice-ok" role="status">Preventivo accettato: ${accepted.created.length ? html`${accepted.created.length === 1 ? 'creata 1 prenotazione' : `create ${accepted.created.length} prenotazioni`} per l’agenzia (${accepted.created.map((b) => html`<a href="/admin/bookings/${b.id}">${b.ref}</a>`).reduce((a, x) => (a === null ? x : html`${a}, ${x}`), null)})` : 'le prenotazioni c’erano già'}, confermate e visibili nella sua area. Valgono le condizioni di annullo di sempre.</div>` : ''}
 ${published ? html`<div class="notice ${published.kept ? 'notice-err' : 'notice-ok'}" role="status">${published.kept ? html`La proposta ${published.ref} è già stata ${published.status === 'declined' ? 'rifiutata' : published.status === 'closed' ? 'chiusa' : 'accettata'} da ${published.company}: non l’ho modificata.` : html`<a href="/admin/programs/${published.id}">Proposta ${published.ref}</a> visibile a ${published.company} nella sua area partner, tra le cose da fare, con i pulsanti per accettarla o rifiutarla. <strong>Non le ho mandato nessuna email</strong>: se vuoi avvisarla, dalla pagina della proposta puoi inviargliela.`}</div>` : ''}
 ${blocked ? html`<div class="notice ${blocked.over ? 'notice-err' : 'notice-ok'}" role="status">${blocked.days} ${blocked.days === 1 ? 'servizio bloccato' : 'servizi bloccati'} nelle tue disponibilità${blocked.until ? ` fino al ${blocked.until.split('-').reverse().join('/')}: dopo quella data si liberano da soli` : ''} (in Agenda ${blocked.hold ? 'li vedi nel programma' : 'li trovi come «Preventivo»'}).${blocked.over ? ' Attenzione: in alcuni di questi orari hai già prenotazioni.' : ''}</div>` : ''}
 <form method="post" action="/admin/quote" class="card pad form" data-quote-form>
@@ -57,11 +58,16 @@ ${blocked ? html`<div class="notice ${blocked.over ? 'notice-err' : 'notice-ok'}
   <p class="btn-row"><button class="btn btn-outline btn-sm" type="button" data-add-row hidden>+ Aggiungi un servizio</button></p>
   <h2>Altre voci <em class="muted small">(facoltative: un importo qualsiasi, per esempio auricolari o biglietti)</em></h2>
   <div class="form-grid">${extras.map((x) => html`<label class="field field-wide"><span class="label">Descrizione</span><input name="x_desc" maxlength="200" value="${x.desc}"></label><label class="field"><span class="label">Importo (€)</span><input name="x_price" inputmode="decimal" value="${x.price}"></label>`)}</div>
-  <label class="field"><span class="label">Note nel PDF <em>(cosa non è incluso, condizioni…)</em></span><textarea name="notes" rows="4" maxlength="1500">${v.notes}</textarea></label>
+  <label class="field"><span class="label">Note nel PDF <em>(cosa non è incluso, condizioni… «{data}» diventa la data di «Valido fino al»)</em></span><textarea name="notes" rows="4" maxlength="1500">${v.notesRaw ?? v.notes}</textarea></label>
   <label class="check"><input type="checkbox" name="publish" value="1" ${v.publish ? raw('checked') : ''}> <span><strong>Mostra il preventivo all’agenzia come proposta</strong> <em class="muted">— serve l’azienda cliente scelta tra i partner e la data «Valido fino al». Diventa una <em>proposta di programma</em>: l’agenzia la trova tra le cose da fare nella sua area, con il dettaglio dei costi, e può accettarla o rifiutarla. Rifacendo il preventivo si aggiorna; togliendo la spunta sparisce (se non ha già risposto). Non parte nessuna email.</em></span></label>
   <label class="check"><input type="checkbox" name="block" value="1" ${v.block ? raw('checked') : ''}> <span><strong>Blocca queste ore nelle mie disponibilità</strong> <em class="muted">— ogni servizio occupa il suo orario (dall’inizio per la durata), oppure tutto il giorno se non scrivi l’orario. <strong>Il blocco finisce alla data «Valido fino al»</strong>: dopo, le ore si liberano da sole (se l’agenzia accetta, restano sue). Vale quando premi «Calcola» o «Scarica il PDF»; rifacendo si aggiorna, togliendo la spunta si toglie.</em></span></label>
   <div class="card pad quote-total"><span class="label">Totale</span> <strong class="num" data-total>${computed ? eur(computed.totalCents) : '—'}</strong></div>
   <div class="btn-row"><button class="btn btn-outline" type="submit" name="action" value="calc">Calcola</button><button class="btn btn-gold" type="submit" name="action" value="pdf">Scarica il PDF</button></div>
+  <div class="card pad">
+    <p class="small muted"><strong>L’agenzia ha accettato il preventivo</strong> (al telefono, per email…)? Ogni servizio diventa una <strong>prenotazione dell’agenzia</strong>, confermata, con il prezzo del preventivo e le <strong>condizioni di annullo di sempre</strong>; la trova nella sua area, in Prenotazioni. Serve l’azienda cliente e l’orario di inizio di ogni riga. Le «altre voci» si sommano alla prima prenotazione. Il blocco delle ore e la proposta all’agenzia, se c’erano, non servono più e si tolgono.</p>
+    <label class="check"><input type="checkbox" name="sendMail" value="1"> Manda all’agenzia la conferma per email</label>
+    <button class="btn btn-outline" type="submit" name="action" value="accept" data-confirm-button="Segnare il preventivo come accettato e creare le prenotazioni dell’agenzia?">Segna come accettato → crea le prenotazioni</button>
+  </div>
 </form>`;
   return adminLayout(ctx, { title: 'Preventivo per un’agenzia', active: '/admin/programs', body, scripts: `<script src="/js/admin-quote.js?v=${ctx.app.assetVersion}" defer></script>` });
 }

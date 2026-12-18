@@ -8,8 +8,10 @@ import { invoiceForSource } from '../invoices.js';
 import { send, sendPdf } from '../http.js';
 import { optionalPhone } from '../countries.js';
 import { renderProposalPdf } from '../pdf.js';
+import { sendBookingConfirmed } from '../emails.js';
 import { programDetailPage, programsAdminPage } from '../views/admin-programs.js';
-import { computeQuote, defaultValidUntil, parseQuoteForm, quoteBlocks, renderGuideQuotePdf } from '../guideQuote.js';
+import { resolveNotes, computeQuote, defaultValidUntil, parseQuoteForm, quoteBlocks, renderGuideQuotePdf } from '../guideQuote.js';
+import { acceptQuoteAsBookings } from '../guideQuoteBookings.js';
 import { publishQuoteAsProgram, withdrawQuoteProgram } from '../guideQuoteProgram.js';
 import { LIVE_BOOKING_SQL } from '../availability.js';
 import { guideQuotePage } from '../views/admin-quote.js';
@@ -25,6 +27,7 @@ const FLASH = {
   cancelled: 'Programma annullato: le date sono di nuovo libere.',
   status: 'Stato aggiornato.',
   notes: 'Note salvate.',
+  quoteBooked: 'Preventivo accettato: i servizi sono diventati prenotazioni dell’agenzia (le trovi in Prenotazioni).',
 };
 const ERR = {
   state: 'Questa operazione non è possibile nello stato attuale del programma.',
@@ -94,7 +97,8 @@ export function adminProgramsRouter(app) {
     const values = parseQuoteForm({});
     values.validUntil = defaultValidUntil(nowRome().date);
     values.blockSeries = crypto.randomBytes(6).toString('hex');
-    values.notes = 'Non inclusi: trasporti (taxi acqueo, bus), ingressi ai monumenti e mance.';
+    values.notesRaw = 'Il preventivo non ha valore vincolante ed è valido per i servizi indicati fino a {data}.\nNon inclusi: trasporti (taxi acqueo, bus), ingressi ai monumenti e mance.';
+    values.notes = resolveNotes(values.notesRaw, values.validUntil);
     send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values }));
   });
   // il prezzo di una riga mentre la si scrive (in italiano, per il pannello): righe incomplete = nessun messaggio, solo «non ancora»
@@ -142,11 +146,20 @@ export function adminProgramsRouter(app) {
         blocked = { days: list.length, over, until: values.validUntil };
       }
     }
+    // «L'agenzia ha accettato»: i servizi diventano prenotazioni dell'agenzia (confermate, con le condizioni di annullo di sempre)
+    let accepted = null;
+    if (req.body.action === 'accept' && !computed.errors.length) {
+      accepted = acceptQuoteAsBookings(app, { series: values.blockSeries, account, data: values, computed });
+      if (!accepted.ok) return send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed, errors: accepted.errors, blocked, published }), 400);
+      if (values.sendMail && accepted.created.length) for (const b of accepted.created) await sendBookingConfirmed(app, b);
+      published = null;
+      blocked = null;
+    }
     if (req.body.action === 'pdf' && !computed.errors.length) {
       const name = (values.name || 'agenzia').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agenzia';
       return sendPdf(res, await renderGuideQuotePdf(app, values, computed), `preventivo-${name}.pdf`, { download: true });
     }
-    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors, blocked, published }), computed.errors.length ? 400 : 200);
+    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors, blocked, published, accepted }), computed.errors.length ? 400 : 200);
   });
 
   r.post('/programs', form, (req, res) => {
@@ -225,6 +238,19 @@ export function adminProgramsRouter(app) {
       return fail('La proposta non può essere inviata in questo stato.');
     }
     go(res, p.id, mailed ? 'ok' : 'err', mailed ? 'sent' : 'mailfail');
+  });
+
+  // un programma nato da un preventivo: l'agenzia ha accettato al telefono o per email → i servizi diventano sue prenotazioni
+  r.post('/programs/:id/quote-accept', form, async (req, res, next) => {
+    const p = getProgram(db, Number(req.params.id));
+    if (!p || !p.quote_json) return next();
+    if (!['new', 'quoted'].includes(p.status)) return go(res, p.id, 'err', 'state');
+    const { data, computed } = JSON.parse(p.quote_json);
+    const account = p.account_id ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(p.account_id) : null;
+    const out = acceptQuoteAsBookings(app, { series: p.quote_series, account, data, computed });
+    if (!out.ok) return render(req, res, p, { error: out.errors.join(' '), status: 400 });
+    if (req.body.sendMail === '1') for (const b of out.created) await sendBookingConfirmed(app, b);
+    go(res, p.id, 'ok', 'quoteBooked');
   });
 
   r.post('/programs/:id/accept', form, async (req, res, next) => {
