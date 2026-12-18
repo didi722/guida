@@ -883,6 +883,13 @@ const V46_APPT_IN_CALENDAR = `
 ALTER TABLE lead_appointments ADD COLUMN in_calendar INTEGER NOT NULL DEFAULT 0;
 `;
 
+const V47_QUOTE_HOLDS = `
+-- Preventivo della guida (Agenda › Programmi › Preventivo): gli impegni privati che bloccano le ore possono scadere (con la validità del preventivo),
+-- e il programma-proposta nato dal preventivo ricorda il gruppo del modulo per aggiornarsi invece di duplicarsi.
+ALTER TABLE blocks ADD COLUMN until TEXT;           -- ultimo giorno in cui il blocco vale (vuoto: sempre)
+ALTER TABLE programs ADD COLUMN quote_series TEXT;
+`;
+
 const V39_INVOICE_BATCHES = `
 -- «Paga tutto lo scaduto»: un solo pagamento con carta per più fatture dell'agenzia. Ogni riga ricorda quanto si chiedeva per fattura,
 -- così, se nel frattempo una è stata saldata in un altro modo, la sua quota si rimborsa.
@@ -992,6 +999,8 @@ export const MIGRATIONS = [
   V45_POTENTIAL,
   // v46 — appuntamento già nel calendario personale: fuori dal feed
   V46_APPT_IN_CALENDAR,
+  // v47 — blocchi con scadenza e programma nato da un preventivo
+  V47_QUOTE_HOLDS,
 ];
 
 export function migrate(db) {

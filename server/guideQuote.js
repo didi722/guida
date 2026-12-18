@@ -41,6 +41,7 @@ export function parseQuoteForm(body = {}, { nowMs = Date.now() } = {}) {
     validUntil: isDate(body.validUntil) ? body.validUntil : '',
     clientRef: cleanText(body.clientRef, 120),
     waiveAll: body.waiveAll === '1' || body.waiveAll === 'on',
+    publish: body.publish === '1' || body.publish === 'on',
     block: body.block === '1' || body.block === 'on',
     blockSeries: /^[0-9a-f]{12}$/.test(String(body.blockSeries ?? '')) ? String(body.blockSeries) : '',
     notes: String(body.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 1500),

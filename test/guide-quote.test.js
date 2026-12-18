@@ -156,3 +156,68 @@ test('preventivo: la spunta «blocca» toglie le ore dalle disponibilità (tutto
     s.close();
   }
 });
+
+test('preventivo: «blocca» con scadenza (si libera dopo la validità) e «mostra all’agenzia» come proposta di programma con trattenuta', async () => {
+  const { hashPassword } = await import('../server/auth.js');
+  const { loadAvailabilityContext } = await import('../server/availability.js');
+  const { addDays, nowRome } = await import('../server/time.js');
+  const s = await start();
+  try {
+    const today = nowRome().date;
+    const valid = addDays(today, 10);
+    const admin = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
+    const blocksOn = (date) => loadAvailabilityContext(s.app.db, s.app.cfg, date, date, Date.now()).blocks.get(date) ?? [];
+    // 1. solo blocco (nessuna agenzia): impegni privati che finiscono alla data di validità
+    const solo = { ...BODY, validUntil: valid, r_start: ['14:00', '', '09:30'], action: 'calc', block: '1', blockSeries: '111111111111' };
+    await admin(solo);
+    assert.deepEqual(s.app.db.prepare('SELECT DISTINCT until FROM blocks').all().map((r) => r.until), [valid]);
+    assert.equal(blocksOn('2027-07-03').length, 1);
+    s.app.db.prepare('UPDATE blocks SET until = ?').run(addDays(today, -1)); // validità passata → le ore tornano libere
+    assert.equal(blocksOn('2027-07-03').length, 0, 'dopo la validità il blocco non conta più');
+    s.app.db.prepare('DELETE FROM blocks').run();
+
+    // 2. proposta all'agenzia
+    const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', password_hash: await hashPassword('prova-prova-1'), company: 'Top Tours Srl', contact_name: 'Cinzia' });
+    const body = { ...BODY, validUntil: valid, agency: String(agency.id), action: 'calc', publish: '1', block: '1', blockSeries: '222222222222' };
+    assert.equal((await admin({ ...body, agency: '' })).status, 400, 'serve l’azienda cliente');
+    assert.equal((await admin({ ...body, validUntil: '' })).status, 400, 'serve la validità');
+    const ok = await admin(body);
+    assert.equal(ok.status, 200);
+    assert.match(await ok.text(), /visibile a Top Tours Srl/);
+    await admin({ ...body, r_hours: ['2', '5', '4'] }); // rifatto: si aggiorna
+    const progs = s.app.db.prepare('SELECT * FROM programs').all();
+    assert.equal(progs.length, 1);
+    const p = progs[0];
+    assert.equal(p.status, 'quoted');
+    assert.equal(p.account_id, agency.id);
+    assert.equal(p.valid_until, valid);
+    assert.equal(p.hold_dates, 1, 'le date restano trattenute finché la proposta è valida');
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, 0, 'nessun doppio blocco: ci pensa il programma');
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM program_days WHERE program_id = ?').get(p.id).n, 3);
+    assert.equal(p.total_cents, 8000 + 44400 + 11000 + 4800, 'totale = servizi + voci libere');
+    assert.equal(blocksOn('2027-07-04').length, 1, 'il 4 occupa le sue ore finché la proposta è valida');
+
+    // l'agenzia la vede tra le cose da fare
+    const login = await fetch(s.base + '/it/b2b/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ email: agency.email, password: 'prova-prova-1' }) });
+    const ck = login.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const home = await (await fetch(s.base + '/it/b2b/account', { headers: { cookie: ck } })).text();
+    assert.match(home, /Proposta di programma pronta/);
+    assert.ok(home.includes(p.ref));
+
+    // scaduta la validità, le ore si liberano
+    s.app.db.prepare('UPDATE programs SET valid_until = ? WHERE id = ?').run(addDays(today, -1), p.id);
+    assert.equal(blocksOn('2027-07-04').length, 0);
+    s.app.db.prepare('UPDATE programs SET valid_until = ? WHERE id = ?').run(valid, p.id);
+
+    // togliendo la spunta la proposta sparisce dalle cose da fare e le date si liberano
+    await admin({ ...body, publish: '', block: '' });
+    assert.equal(s.app.db.prepare('SELECT status FROM programs').get().status, 'closed');
+    assert.equal(blocksOn('2027-07-04').length, 0);
+
+    // se l'agenzia ha già accettato, rifare il preventivo non lo cambia
+    s.app.db.prepare("UPDATE programs SET status = 'confirmed' WHERE id = ?").run(p.id);
+    assert.match(await (await admin(body)).text(), /già stata accettata/);
+  } finally {
+    s.close();
+  }
+});

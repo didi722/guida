@@ -147,8 +147,8 @@ export function adminRouter(app) {
       .all(since)
       .map((d) => eventLines({ uid: `programma-${d.id}@${host}`, date: d.date, start: d.start_time, end: d.end_time, summary: `Programma · ${d.title} · ${d.name}`, description: [d.ref, d.proposal_title, `${d.participants} persone`, d.description].filter(Boolean).join('\n'), url: `${cfg.baseUrl}/admin/programs/${d.program_id}` }));
     const privateTours = db
-      .prepare("SELECT * FROM blocks WHERE kind = 'private' AND date >= ? ORDER BY date, start_time")
-      .all(since)
+      .prepare("SELECT * FROM blocks WHERE kind = 'private' AND date >= ? AND (until IS NULL OR until >= ?) ORDER BY date, start_time")
+      .all(since, nowRome().date)
       .map((x) => eventLines({ uid: `impegno-${x.id}@${host}`, date: x.date, start: x.start_time, end: x.end_time, summary: x.title || x.note || 'Tour fuori dal sito', description: x.details ?? '' }));
     res.type('text/calendar; charset=utf-8').set('Cache-Control', 'no-cache').send(calendar(`${cfg.site.name} — prenotazioni`, [...events, ...appointments, ...programDays, ...privateTours], { refreshHours: 1 }));
   });
@@ -232,7 +232,7 @@ export function adminRouter(app) {
       .all(from, to)
       .map((d) => ({ ...d, kind: 'program', conflicts: dayConflicts(app, d, { ignoreProgramId: d.pid }) }));
     // impegni fuori dal sito (tour privati presi per email o di persona, altre agenzie): tolgono le ore dalle disponibilità
-    const blockRows = db.prepare('SELECT * FROM blocks WHERE date BETWEEN ? AND ? ORDER BY date, start_time').all(from, to).map((x) => ({ ...x, blockKind: x.kind, kind: 'block' }));
+    const blockRows = db.prepare('SELECT * FROM blocks WHERE date BETWEEN ? AND ? AND (until IS NULL OR until >= ?) ORDER BY date, start_time').all(from, to, nowRome().date).map((x) => ({ ...x, blockKind: x.kind, kind: 'block' }));
     // appuntamenti commerciali (visite, videochiamate…): quelli fissati e quelli già fatti
     const salesRows = appointmentsBetween(db, from, to).map((a) => ({ ...a, apptKind: a.kind, kind: 'sales' }));
     // impegni dei calendari collegati (Google, Outlook…): si vedono in agenda e le loro ore non sono prenotabili
@@ -439,7 +439,7 @@ export function adminRouter(app) {
       month,
       today,
       overrides: db.prepare('SELECT * FROM day_overrides WHERE date >= ? ORDER BY date LIMIT 60').all(today),
-      blocks: db.prepare('SELECT * FROM blocks WHERE date >= ? ORDER BY date, start_time LIMIT 100').all(today),
+      blocks: db.prepare('SELECT * FROM blocks WHERE date >= ? AND (until IS NULL OR until >= ?) ORDER BY date, start_time LIMIT 100').all(today, today),
       bookingsByDate: counts,
       calendars: app.calendars.list().map((c) => ({ ...c, masked: maskUrl(c.url) })),
       external: app.calendars.busyBetween(dates[0], dates.at(-1)),
