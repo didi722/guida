@@ -177,7 +177,7 @@ export function acceptProgram(app, id, { override = false } = {}, nowMs = Date.n
     if (!p || p.status !== 'quoted') return { outcome: 'state', program: p };
     if (!override && proposalExpired(p, nowMs)) return { outcome: 'expired', program: p };
     if (!override) {
-      const conflicts = programDays(db, id).flatMap((d) => dayConflicts(app, d, { ignoreProgramId: id, nowMs }).map((c) => `${d.date}: ${c}`));
+      const conflicts = programDays(db, id).flatMap((d) => dayConflicts(app, d, { ignoreProgramId: id, ignoreBlockSeries: p.quote_series ?? null, nowMs }).map((c) => `${d.date}: ${c}`));
       if (conflicts.length) return { outcome: 'conflict', conflicts, program: p };
     }
     const needsDeposit = p.deposit_cents > 0;

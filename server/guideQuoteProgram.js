@@ -36,7 +36,7 @@ export function publishQuoteAsProgram(app, { series, account, data, computed }, 
   const extras = computed.extras.filter((x) => x.ok);
   const notes = [extras.length ? `Altre voci: ${extras.map((x) => `${x.desc} ${formatMoney(x.cents, 'it')}`).join(' · ')}` : '', data.notes].filter(Boolean).join('\n\n');
   saveProposal(app, p.id, {
-    title: data.name ? `Preventivo · ${data.name}` : 'Preventivo', intro: '', notes, depositPercent: 0, validUntil: data.validUntil, holdDates: data.block,
+    title: data.name ? `Preventivo · ${data.name}` : 'Preventivo', intro: '', notes, depositPercent: 0, validUntil: data.validUntil, holdDates: false, // le ore le blocca il preventivo (impegni visibili in agenda), non il programma
     totalCents: computed.totalCents, days,
   }, { strict: true, nowMs });
   db.prepare('UPDATE programs SET quote_json = ? WHERE id = ?').run(JSON.stringify({ data, computed }), p.id);

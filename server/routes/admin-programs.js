@@ -12,9 +12,10 @@ import { sendBookingConfirmed, sendProposalEmail } from '../emails.js';
 import { programDetailPage, programsAdminPage } from '../views/admin-programs.js';
 import { resolveNotes, computeQuote, defaultValidUntil, parseQuoteForm, quoteBlocks, renderGuideQuotePdf } from '../guideQuote.js';
 import { acceptQuoteAsBookings } from '../guideQuoteBookings.js';
+import { gqApplyBlocks, gqBySeries, gqClearBlocks, gqComputed, gqData, gqExpired, gqList, gqNumber, gqSave, gqSetAgenda } from '../guideQuoteStore.js';
 import { publishQuoteAsProgram, rowConflicts, withdrawQuoteProgram } from '../guideQuoteProgram.js';
 import { LIVE_BOOKING_SQL } from '../availability.js';
-import { guideQuotePage } from '../views/admin-quote.js';
+import { guideQuoteDetailPage, guideQuotePage, guideQuotesListPage } from '../views/admin-quote.js';
 import { nowRome } from '../time.js';
 
 const FLASH = {
@@ -113,6 +114,26 @@ export function adminProgramsRouter(app) {
     if (!row?.ok) return res.json({ ok: false, error: c.errors[0]?.replace(/^Riga 1: /, '') ?? '' });
     res.json({ ok: true, conflicts: rowConflicts(app, row, /^[0-9a-f]{12}$/.test(String(b.series ?? '')) ? String(b.series) : '').slice(0, 4), totalCents: row.totalCents, listCents: row.listCents ?? null, lines: row.lines.map((l) => ({ key: l.key, label: l.label, cents: l.cents, waivable: !!l.waivable, waived: !!l.waived })) });
   });
+  // i preventivi creati: si riaprono, e «mostra in agenda» si accende e si spegne senza rifare il preventivo né scrivere all'agenzia
+  const quoteFlash = { agendaOn: 'Ore bloccate nella tua agenda.', agendaOff: 'Ore liberate nella tua agenda.' };
+  r.get('/quotes', (req, res) => send(res, guideQuotesListPage(ctxOf(req), { quotes: gqList(db) })));
+  r.get('/quotes/:series', (req, res, next) => {
+    const q = gqBySeries(db, req.params.series);
+    if (!q) return next();
+    send(res, guideQuoteDetailPage(ctxOf(req), { q, flash: quoteFlash[String(req.query.ok ?? '')] ?? '', over: Number(req.query.over) || 0 }));
+  });
+  r.post('/quotes/:series/agenda', form, (req, res, next) => {
+    const q = gqBySeries(db, req.params.series);
+    if (!q) return next();
+    const on = req.body.show === '1' && !gqExpired(q);
+    const out = gqSetAgenda(db, q, on, { liveBookingSql: LIVE_BOOKING_SQL });
+    res.redirect(303, `/admin/quotes/${q.series}?ok=${on ? 'agendaOn' : 'agendaOff'}${out.over ? `&over=${out.over}` : ''}`);
+  });
+  r.get('/quotes/:series/quote.pdf', async (req, res, next) => {
+    const q = gqBySeries(db, req.params.series);
+    if (!q) return next();
+    sendPdf(res, await renderGuideQuotePdf(app, gqData(q), gqComputed(q)), `preventivo-${gqNumber(q)}.pdf`, { download: true });
+  });
   r.post('/quote', form, async (req, res) => {
     const values = parseQuoteForm(req.body);
     const account = values.agency ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(values.agency) : null;
@@ -145,21 +166,14 @@ export function adminProgramsRouter(app) {
           if (published.mailed) db.prepare('UPDATE programs SET quote_mailed_at = ? WHERE id = ?').run(new Date().toISOString(), out.program.id);
           else published.mailFailed = true;
         }
-        if (values.block && !out.kept) blocked = { days: computed.rows.filter((x) => x.ok).length, over: out.conflicts, hold: true, until: values.validUntil };
-      } else withdrawQuoteProgram(db, values.blockSeries);
-      // «blocca nelle mie disponibilità»: le ore diventano impegni privati in agenda, che si liberano da soli alla data di validità.
-      // Con la proposta all'agenzia le date sono già trattenute dal programma, quindi qui si tolgono (niente doppio blocco).
-      db.prepare("DELETE FROM blocks WHERE series = ? AND kind = 'private' AND note LIKE 'Preventivo%'").run(values.blockSeries);
-      if (values.block && !values.publish) {
-        const now = new Date().toISOString();
-        let over = 0;
-        const list = quoteBlocks(values, computed);
-        for (const b of list) {
-          db.prepare("INSERT INTO blocks(date, start_time, end_time, note, title, details, kind, series, until, created_at) VALUES(?,?,?,?,?,?,'private',?,?,?)").run(b.date, b.start, b.end, b.title, b.title, b.details || null, values.blockSeries, values.validUntil || null, now);
-          over += db.prepare(`SELECT COUNT(*) n FROM bookings WHERE date = ? AND ${LIVE_BOOKING_SQL} AND start_time < ? AND end_time > ?`).get(b.date, now, now, b.end, b.start).n;
-        }
-        blocked = { days: list.length, over, until: values.validUntil };
-      }
+              } else withdrawQuoteProgram(db, values.blockSeries);
+      // «blocca nelle mie disponibilità»: le ore diventano impegni privati in agenda (visibili), che si liberano da soli alla data di validità.
+      // Il preventivo si conserva: da «Preventivi creati» puoi riaprirlo e accendere o spegnere questo blocco quando vuoi, senza rifarlo né riscrivere all'agenzia.
+      const rec = gqSave(db, { series: values.blockSeries, accountId: account?.id ?? null, data: values, computed, showInAgenda: values.block });
+      if (values.block) {
+        const out = gqApplyBlocks(db, { series: rec.series, data: values, computed }, { liveBookingSql: LIVE_BOOKING_SQL });
+        blocked = { days: out.days, over: out.over, until: values.validUntil };
+      } else gqClearBlocks(db, rec.series);
     }
     // «L'agenzia ha accettato»: i servizi diventano prenotazioni dell'agenzia (confermate, con le condizioni di annullo di sempre)
     let accepted = null;

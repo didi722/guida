@@ -201,8 +201,8 @@ test('preventivo: «blocca» con scadenza (si libera dopo la validità) e «most
     assert.equal(p.status, 'quoted');
     assert.equal(p.account_id, agency.id);
     assert.equal(p.valid_until, valid);
-    assert.equal(p.hold_dates, 1, 'le date restano trattenute finché la proposta è valida');
-    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, 0, 'nessun doppio blocco: ci pensa il programma');
+    assert.equal(p.hold_dates, 0, 'a bloccare le ore sono gli impegni del preventivo, visibili in agenda');
+    assert.equal(s.app.db.prepare("SELECT COUNT(*) n FROM blocks WHERE series = '222222222222' AND until = ?").get(valid).n, 3);
     assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM program_days WHERE program_id = ?').get(p.id).n, 3);
     assert.equal(p.total_cents, 8000 + 44400 + 11000 + 4800, 'totale = servizi + voci libere');
     assert.equal(blocksOn('2027-07-04').length, 1, 'il 4 occupa le sue ore finché la proposta è valida');
@@ -215,9 +215,9 @@ test('preventivo: «blocca» con scadenza (si libera dopo la validità) e «most
     assert.ok(home.includes(p.ref));
 
     // scaduta la validità, le ore si liberano
-    s.app.db.prepare('UPDATE programs SET valid_until = ? WHERE id = ?').run(addDays(today, -1), p.id);
+    s.app.db.prepare('UPDATE blocks SET until = ?').run(addDays(today, -1));
     assert.equal(blocksOn('2027-07-04').length, 0);
-    s.app.db.prepare('UPDATE programs SET valid_until = ? WHERE id = ?').run(valid, p.id);
+    s.app.db.prepare('UPDATE blocks SET until = ?').run(valid);
 
     // togliendo la spunta la proposta sparisce dalle cose da fare e le date si liberano
     await admin({ ...body, publish: '', block: '' });
@@ -374,6 +374,45 @@ test('preventivo: «Rivedi» non cambia nulla (né blocchi né proposta); solo �
     await post({ action: 'create' });
     assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM programs').get().n, 1);
     assert.equal(s.app.mail.sent.filter((m) => m.to === agency.email).length, 1);
+  } finally {
+    s.close();
+  }
+});
+
+test('preventivi creati: si riaprono e «mostra in agenda» si accende/spegne solo per la tua agenda, senza ricreare né riscrivere all’agenzia; l’agenzia può accettare senza scontrarsi con i blocchi del preventivo', async () => {
+  const { addDays, nowRome } = await import('../server/time.js');
+  const s = await start();
+  try {
+    const agency = addAccount(s.app.db, { email: 'a@x.example', company: 'Agenzia A' });
+    const valid = addDays(nowRome().date, 9);
+    const form = (o) => ({ method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(o) });
+    const body = { ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], publish: '1', notifyAgency: '1', blockSeries: '666666666666', action: 'create' };
+    // creato senza la spunta: niente in agenda, ma il preventivo si conserva
+    await fetch(s.base + '/admin/quote', form(body));
+    const mails = s.app.mail.sent.filter((m) => m.to === agency.email).length;
+    const programs = s.app.db.prepare('SELECT COUNT(*) n FROM programs').get().n;
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, 0);
+    assert.match(await (await fetch(s.base + '/admin/quotes', { headers: { cookie: s.cookie } })).text(), /PV-666666/);
+    const detail = await (await fetch(s.base + '/admin/quotes/666666666666', { headers: { cookie: s.cookie } })).text();
+    assert.match(detail, /Mostra in agenda/);
+    // accendo: le ore compaiono in agenda
+    const on = await fetch(s.base + '/admin/quotes/666666666666/agenda', { ...form({ show: '1' }), redirect: 'manual' });
+    assert.equal(on.status, 303);
+    assert.equal(s.app.db.prepare("SELECT COUNT(*) n FROM blocks WHERE series = '666666666666'").get().n, 3);
+    // l'agenzia accetta la proposta mentre le ore sono bloccate: nessuno scontro con i blocchi del preventivo
+    const pr = s.app.db.prepare('SELECT * FROM programs').get();
+    const out = await s.app.programs.accept(pr.id, 'it', Date.now(), { checkout: false });
+    assert.ok(['confirmed', 'accepted'].includes(out.outcome), out.outcome);
+    const mailsBefore = s.app.mail.sent.length;
+    // spengo: sparisce, senza toccare né il preventivo né l'agenzia
+    await fetch(s.base + '/admin/quotes/666666666666/agenda', { ...form({}), redirect: 'manual' });
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, 0);
+    assert.equal(s.app.mail.sent.length, mailsBefore, 'accendere e spegnere non scrive a nessuno');
+    assert.ok(mails >= 1);
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM programs').get().n, programs, 'il preventivo non si ricrea');
+    const pdf = await fetch(s.base + '/admin/quotes/666666666666/quote.pdf', { headers: { cookie: s.cookie } });
+    assert.equal(pdf.status, 200);
+    assert.equal((await fetch(s.base + '/admin/quotes/000000000000', { headers: { cookie: s.cookie } })).status, 404);
   } finally {
     s.close();
   }
