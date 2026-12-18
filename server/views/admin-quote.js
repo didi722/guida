@@ -3,7 +3,7 @@ import { html, raw } from '../html.js';
 import { LANGS, LANG_META } from '../langs.js';
 import { HOUR_STEP, MAX_HOURS, SERVICES } from '../rates.js';
 import { MAX_EXTRAS, MAX_ROWS, quoteNo } from '../guideQuote.js';
-import { gqComputed, gqData, gqExpired, gqNumber, gqState } from '../guideQuoteStore.js';
+import { gqComputed, gqData, gqExpired, gqNumber, gqState, gqTab } from '../guideQuoteStore.js';
 import { formatMoney } from '../util.js';
 import { fmtDate, nowRome } from '../time.js';
 import { adminLayout } from './admin.js';
@@ -106,17 +106,22 @@ export function summary(v, computed, conflicts = {}, { effects: showEffects = tr
 
 
 /** «Preventivi creati»: l'elenco, per riaprirli. */
-export function guideQuotesListPage(ctx, { quotes, flash = '' }) {
+export function guideQuotesListPage(ctx, { quotes, tab = 'open', flash = '' }) {
   const today = nowRome().date;
+  const all = quotes.map((q) => ({ q, st: gqState(q, q.pstatus ? { status: q.pstatus } : null, today) }));
+  const counts = { open: 0, accepted: 0, archive: 0 };
+  for (const x of all) counts[gqTab(x.st)]++;
+  const shown = all.filter((x) => gqTab(x.st) === tab);
+  const tabs = [['open', 'Da gestire'], ['accepted', 'Accettati'], ['archive', 'Archivio']];
   const body = html`
 <p class="back-link"><a href="/admin/programs">← Programmi</a> · <a href="/admin/quote">Nuovo preventivo</a></p>
 ${flash ? html`<div class="notice notice-ok" role="status">${flash}</div>` : ''}
-${quotes.length ? html`<div class="table-wrap card"><table class="table"><thead><tr><th>Numero</th><th>Per</th><th>Stato</th><th>Valido fino al</th><th class="num">Totale</th><th>In agenda</th><th></th></tr></thead><tbody>
-${quotes.map((q) => {
-    const st = gqState(q, q.pstatus ? { status: q.pstatus } : null, today);
+<div class="tabs">${tabs.map(([k, l]) => html`<a href="/admin/quotes?tab=${k}" ${tab === k ? raw('aria-current="page"') : ''}>${l}${counts[k] ? ` (${counts[k]})` : ''}</a>`)}</div>
+${shown.length ? html`<div class="table-wrap card"><table class="table"><thead><tr><th>Numero</th><th>Per</th><th>Stato</th><th>Valido fino al</th><th class="num">Totale</th><th>In agenda</th><th></th></tr></thead><tbody>
+${shown.map(({ q, st }) => {
     return html`<tr><td><a href="/admin/quotes/${q.series}">${gqNumber(q)}</a>${q.client_ref ? html`<br><small class="muted">${q.client_ref}</small>` : ''}</td><td>${q.company || q.name || '—'}</td><td><span class="chip ${st.chip}">${st.label}</span></td><td>${q.valid_until ? fmtDate(q.valid_until, 'it', 'date') : '—'}${gqExpired(q) && st.key !== 'accepted' ? html` <small class="field-error">scaduto</small>` : ''}</td><td class="num">${eur(q.total_cents)}</td><td>${q.show_in_agenda && !gqExpired(q) ? 'sì' : 'no'}</td><td><a class="btn btn-outline btn-sm" href="/admin/quotes/${q.series}">Apri</a></td></tr>`;
   })}
-</tbody></table></div>` : html`<div class="card pad"><p>Nessun preventivo creato per ora.</p></div>`}`;
+</tbody></table></div>` : html`<div class="card pad"><p>Nessun preventivo in questa sezione.</p></div>`}`;
   return adminLayout(ctx, { title: 'Preventivi creati', active: '/admin/programs', body });
 }
 
