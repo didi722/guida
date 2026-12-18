@@ -113,13 +113,23 @@ test('Pannello: pagina del preventivo (solo da loggati), calcolo e scarico del P
     assert.equal((await row({ price: '400' })).totalCents, 40000);
     assert.deepEqual(await row({ date: '' }), { ok: false }, 'riga incompleta: nessun prezzo, nessun errore');
     assert.match(await (await post({ ...BODY, action: 'calc', waiveAll: '1' })).text(), /abbuonato/);
-    const bad = await post({ ...BODY, r_date: ['', '', ''], action: 'pdf' });
+    const bad = await post({ ...BODY, r_date: ['', '', ''], action: 'create' });
     assert.equal(bad.status, 400, 'con errori non si scarica nulla');
-    const pdf = await post({ ...BODY, action: 'pdf' });
-    assert.equal(pdf.status, 200);
-    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
-    assert.match(pdf.headers.get('content-disposition'), /^attachment; filename="preventivo-agenzia-cinzia\.pdf"/, 'si scarica direttamente: un lettore PDF nel browser rifarebbe la richiesta con un GET');
-    assert.ok(isPdf(Buffer.from(await pdf.arrayBuffer())));
+    // «Rivedi»: solo il riepilogo, nessun effetto; «Crea»: riepilogo + PDF incorporato per il download
+    const review = await post({ ...BODY, action: 'review' });
+    assert.equal(review.status, 200);
+    const reviewHtml = await review.text();
+    assert.match(reviewHtml, /id="riepilogo"/);
+    assert.match(reviewHtml, /data-create/);
+    assert.doesNotMatch(reviewHtml, /data-auto-download/);
+    const first = await (await fetch(s.base + '/admin/quote', { headers: { cookie: s.cookie } })).text();
+    assert.doesNotMatch(first, /data-create/, 'prima del riepilogo non si può creare');
+    const made = await post({ ...BODY, action: 'create' });
+    assert.equal(made.status, 200);
+    const madeHtml = await made.text();
+    const m = madeHtml.match(/download="(preventivo-agenzia-cinzia\.pdf)" href="data:application\/pdf;base64,([A-Za-z0-9+/=]+)"/);
+    assert.ok(m, 'il PDF è nella pagina');
+    assert.ok(isPdf(Buffer.from(m[2], 'base64')));
   } finally {
     s.close();
   }
@@ -130,7 +140,7 @@ test('preventivo: la spunta «blocca» toglie le ore dalle disponibilità (tutto
   try {
     const post = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
     const list = () => s.app.db.prepare("SELECT date, start_time, end_time, title, kind, series FROM blocks ORDER BY date").all();
-    const body = { ...BODY, r_start: ['14:00', '', '09:30'], action: 'calc' };
+    const body = { ...BODY, r_start: ['14:00', '', '09:30'], action: 'create' };
     // senza spunta non si blocca nulla
     await post(body);
     assert.equal(list().length, 0);
@@ -146,7 +156,7 @@ test('preventivo: la spunta «blocca» toglie le ore dalle disponibilità (tutto
     ]);
     assert.match(list()[0].title, /Preventivo · Agenzia Cinzia/);
     // di nuovo (anche col PDF) → sempre tre, non sei; con ore cambiate si aggiorna
-    assert.equal((await post({ ...body, block: '1', blockSeries: series, action: 'pdf', r_hours: ['2', '5', '4'] })).status, 200);
+    assert.equal((await post({ ...body, block: '1', blockSeries: series, action: 'create', r_hours: ['2', '5', '4'] })).status, 200);
     assert.deepEqual(list().map((b) => b.end_time), ['16:00', '23:59', '13:30']);
     // tolta la spunta → il blocco sparisce; un impegno privato diverso resta
     s.app.db.prepare("INSERT INTO blocks(date, start_time, end_time, note, kind, series, created_at) VALUES('2027-07-03','10:00','11:00','Dentista','private',?, 'x')").run(series);
@@ -168,7 +178,7 @@ test('preventivo: «blocca» con scadenza (si libera dopo la validità) e «most
     const admin = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
     const blocksOn = (date) => loadAvailabilityContext(s.app.db, s.app.cfg, date, date, Date.now()).blocks.get(date) ?? [];
     // 1. solo blocco (nessuna agenzia): impegni privati che finiscono alla data di validità
-    const solo = { ...BODY, validUntil: valid, r_start: ['14:00', '', '09:30'], action: 'calc', block: '1', blockSeries: '111111111111' };
+    const solo = { ...BODY, validUntil: valid, r_start: ['14:00', '', '09:30'], action: 'create', block: '1', blockSeries: '111111111111' };
     await admin(solo);
     assert.deepEqual(s.app.db.prepare('SELECT DISTINCT until FROM blocks').all().map((r) => r.until), [valid]);
     assert.equal(blocksOn('2027-07-03').length, 1);
@@ -178,7 +188,7 @@ test('preventivo: «blocca» con scadenza (si libera dopo la validità) e «most
 
     // 2. proposta all'agenzia
     const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', password_hash: await hashPassword('prova-prova-1'), company: 'Top Tours Srl', contact_name: 'Cinzia' });
-    const body = { ...BODY, validUntil: valid, agency: String(agency.id), action: 'calc', publish: '1', block: '1', blockSeries: '222222222222' };
+    const body = { ...BODY, validUntil: valid, agency: String(agency.id), action: 'create', publish: '1', block: '1', blockSeries: '222222222222' };
     assert.equal((await admin({ ...body, agency: '' })).status, 400, 'serve l’azienda cliente');
     assert.equal((await admin({ ...body, validUntil: '' })).status, 400, 'serve la validità');
     const ok = await admin(body);
@@ -249,7 +259,7 @@ test('preventivo accettato: ogni servizio diventa una prenotazione confermata de
     const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', company: 'Top Tours Srl', contact_name: 'Cinzia' });
     const valid = addDays(nowRome().date, 10);
     const admin = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
-    const body = { ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], blockSeries: '333333333333', publish: '1', block: '1', action: 'calc' };
+    const body = { ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], blockSeries: '333333333333', publish: '1', block: '1', action: 'create' };
     await admin(body);
     assert.equal(s.app.db.prepare("SELECT status FROM programs").get().status, 'quoted');
     // senza orario non si può prenotare
@@ -282,7 +292,7 @@ test('preventivo: numero PV- nel PDF; più servizi accettati = un pacchetto PT-;
     const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', company: 'Top Tours Srl', contact_name: 'Cinzia' });
     const valid = addDays(nowRome().date, 2);
     const admin = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
-    const body = { ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], blockSeries: 'abcdef012345', publish: '1', action: 'calc' };
+    const body = { ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], blockSeries: 'abcdef012345', publish: '1', action: 'create' };
     // senza la spunta dell'avviso non parte nulla, e senza avviso nemmeno il promemoria
     await admin(body);
     assert.equal(s.app.mail.sent.filter((m) => m.to === agency.email).length, 0);
@@ -320,7 +330,7 @@ test('preventivo: avviso se le ore sono già occupate in agenda (ma non per i bl
   const s = await start();
   try {
     const post = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
-    const body = { ...BODY, r_start: ['14:00', '', '09:30'], clientRef: 'Gruppo Sadot', blockSeries: '444444444444', action: 'calc' };
+    const body = { ...BODY, r_start: ['14:00', '', '09:30'], clientRef: 'Gruppo Sadot', blockSeries: '444444444444', action: 'create' };
     assert.doesNotMatch(await (await post(body)).text(), /già occupate/);
     // un impegno privato il 3 luglio 15:00–16:00 e uno tutto il giorno il 4
     s.app.db.prepare("INSERT INTO blocks(date, start_time, end_time, note, kind, created_at) VALUES('2027-07-03','15:00','16:00','Dentista','private','x')").run();
@@ -345,6 +355,25 @@ test('preventivo: avviso se le ore sono già occupate in agenda (ma non per i bl
       const txt = pdfText(await renderGuideQuotePdf(app, d, computeQuote(app, d, null)));
       assert.ok(txt.indexOf('Gruppo Sadot') < txt.indexOf('Cinzia'), 'il riferimento è sopra il referente, nell’intestazione');
     }
+  } finally {
+    s.close();
+  }
+});
+
+test('preventivo: «Rivedi» non cambia nulla (né blocchi né proposta); solo «Crea» lo fa', async () => {
+  const { addDays, nowRome } = await import('../server/time.js');
+  const s = await start();
+  try {
+    const agency = addAccount(s.app.db, { email: 'a@x.example', company: 'Agenzia A' });
+    const body = { ...BODY, validUntil: addDays(nowRome().date, 9), agency: String(agency.id), publish: '1', notifyAgency: '1', block: '1', blockSeries: '555555555555' };
+    const post = (o) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ ...body, ...o }) });
+    const page = await (await post({ action: 'review' })).text();
+    assert.match(page, /Premendo «Crea preventivo»:<\/strong> si scarica il PDF; compare all’agenzia/);
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n + s.app.db.prepare('SELECT COUNT(*) n FROM programs').get().n, 0);
+    assert.equal(s.app.mail.sent.filter((m) => m.to === agency.email).length, 0);
+    await post({ action: 'create' });
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM programs').get().n, 1);
+    assert.equal(s.app.mail.sent.filter((m) => m.to === agency.email).length, 1);
   } finally {
     s.close();
   }

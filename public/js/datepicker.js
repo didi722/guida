@@ -99,7 +99,8 @@
       const today = localToday();
       const selected = native.value || null;
       const inRange = (s) => (!min || s >= min) && (!max || s <= max);
-      let cursor = selected || (inRange(today) ? today : min && today < min ? min : max && today > max ? max : today);
+      const hint = parse(native.getAttribute('data-start')) && inRange(native.getAttribute('data-start')) ? native.getAttribute('data-start') : null; // data-start: il mese in cui si apre il calendario quando il campo è vuoto
+      let cursor = selected || hint || (inRange(today) ? today : min && today < min ? min : max && today > max ? max : today);
       let view = 'days';
 
       const sheet = window.matchMedia('(max-width: 560px)').matches;

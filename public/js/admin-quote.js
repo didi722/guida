@@ -177,4 +177,28 @@
     var b = e.target.closest && e.target.closest('[data-confirm-button]');
     if (b && !window.confirm(b.getAttribute('data-confirm-button'))) e.preventDefault();
   });
+  var target = document.querySelector('#creato') || document.querySelector('#riepilogo');
+  if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
+  // dopo «Crea preventivo» il PDF si scarica da solo
+  var auto = document.querySelector('[data-auto-download]');
+  if (auto) setTimeout(function () { auto.click(); }, 150);
+  // se cambi qualcosa dopo il riepilogo, «Crea preventivo» sparisce: va rivisto
+  var create = form.querySelector('[data-create]');
+  if (create) {
+    var hideCreate = function (e) { if (e.target && e.target.closest && e.target.closest('.quote-accept')) return; create.hidden = true; var s = form.querySelector('#riepilogo'); if (s) s.style.opacity = '.55'; };
+    form.addEventListener('input', hideCreate);
+    form.addEventListener('change', hideCreate);
+    form.addEventListener('quote-cleared', hideCreate);
+  }
+  // il calendario di un servizio nuovo si apre nel mese del servizio precedente (di partenza quello del primo)
+  function setStarts() {
+    var last = '';
+    form.querySelectorAll('[data-row]').forEach(function (row) {
+      var d = row.querySelector('input[name="r_date"]');
+      if (!d) return;
+      if (d.value) last = d.value; else if (last) d.setAttribute('data-start', last); else d.removeAttribute('data-start');
+    });
+  }
+  setStarts();
+  form.addEventListener('change', setStarts);
 })();
