@@ -111,6 +111,7 @@ Il pannello contiene i dati dei clienti e le fatture: oltre alla password puoi c
 | Far vedere a un'agenzia, in videochiamata, **come funziona l'area agenzie** (prenotazioni e fatture di prova) | **Commerciale › Demo** ([come funziona](#la-demo-per-le-agenzie)) |
 | **Approvare** un'agenzia, dare **sconti, prezzi e cancellazione** dedicati | **Clienti › Partner** › tocca l'agenzia |
 | **Eliminare** un'agenzia creata per prova (solo se non ha prenotazioni attive o pagate, fatture o programmi accettati; opzioni rilasciate e annullate senza pagamento si cancellano con lei; altrimenti mettila su *Sospesa*) | **Clienti › Partner** › tocca l'agenzia › in fondo, *Elimina questa agenzia* |
+| Preparare un **PDF di presentazione di un tour** (anche uno pensato per un'agenzia), con titolo, testi e foto | **Commerciale › Schede PDF** ([come funziona](#schede-pdf-dei-tour)) |
 | **Invitare un'agenzia** che conosci con un collegamento personale (account già approvato) | **Clienti › Partner › Inviti** ([come funziona](#invitare-unagenzia)) |
 | Capire cosa succede quando il cliente di un'agenzia **accetta un preventivo online** | Ti arriva un'email; l'agenzia deve poi prenotare ([come funziona](#preventivi-online-delle-agenzie)) |
 | Far lavorare **più persone** di un'agenzia, ognuna con il suo accesso, o **togliere** l'accesso a una di loro | Il titolare: **Team** nella sua area; tu: **Clienti › Partner** › tocca l'agenzia › **Team** ([come funziona](#più-persone-per-agenzia-team)) |
@@ -1077,6 +1078,19 @@ Una volta inviata finisce nel **Registro**, il contatto passa a *Contattata* e i
 **Invio in massa alle agenzie ancora da contattare.** La scheda **Da contattare** (e il suo numero) mostra solo chi non ha già una presentazione in coda. Unita al filtro **Coda email › Con indirizzo email** ottieni esattamente le agenzie a cui scrivere ancora: seleziona tutte le righe e usa «Metti in coda». Il filtro **Coda email › Con email in coda** mostra invece chi è già in coda.
 
 **La coda** (**Commerciale › Coda email**; orari, tetto e firma in **Modelli › Impostazioni**): le email in coda partono **dal lunedì al venerdì, dalle 9 alle 17** (ora di Venezia), **una alla volta con una pausa di 4 minuti** e **fino a 15 al giorno**; se la posta non risponde riprova dopo mezz'ora, al massimo tre volte. Dalla stessa pagina le **annulli** una per una, **metti in pausa** tutto l'invio (le email restano in coda) e, in **Come e quando partono**, cambi tetto, orari, pausa, giorni del sollecito e **firma**. **Prima di ogni invio il sito ricontrolla**: se nel frattempo l'agenzia non vuole più email, ha risposto o è diventata cliente, quell'email **salta** (la trovi nello storico con il motivo). Tieni il tetto basso: le presentazioni partono dallo stesso indirizzo delle conferme di prenotazione, e se le agenzie le segnalano come spam anche le conferme possono finire nella posta indesiderata.
+
+#### Schede PDF dei tour
+
+**Commerciale › Schede PDF** serve a preparare piccoli PDF in formato presentazione (16:9) che descrivono un tour: ogni pagina ha l'**intestazione del sito** in alto (nome, sottotitolo, recapiti) e i **dati d'impresa** in fondo, e dentro il titolo, i testi e le foto che scegli tu.
+
+- **Nuova scheda**: parti vuota, oppure da uno dei tuoi tour (il sito copia titolo, descrizione, punti salienti, incluso e non incluso, durata e punto d'incontro: poi correggi quello che serve). La riga *Tariffa:* in «In pratica» resta da compilare.
+- **Pagine**: a sinistra l'elenco, al centro la pagina da riempire. Scrivi direttamente nelle caselle e tocca il riquadro tratteggiato per scegliere una foto dalla libreria (o caricarne una). Le disposizioni sono: copertina, testo con immagine a destra o a sinistra, solo testo, tre immagini con testo, due colonne di testo (per esempio incluso e non incluso). Puoi aggiungere, spostare, duplicare ed eliminare pagine.
+- **Testo**: gli elenchi si fanno con una riga che comincia con «- »; una riga vuota separa i paragrafi. Se un testo è troppo lungo, nel PDF diventa più piccolo e, se non basta, viene tagliato: dopo **Salva** il sito te lo segnala.
+- **Anteprima PDF** apre il PDF vero in una nuova scheda; **Scarica il PDF** lo salva sul computer. Il disegno nel pannello è indicativo, l'anteprima è quella che conta.
+- Le foto devono essere **JPEG o PNG** (quelle caricate dal pannello lo sono sempre).
+
+**Un tour richiesto da una sola agenzia.** Per un'esigenza singola basta una scheda PDF e un preventivo (*Preventivi › Prepara un preventivo*): non serve aggiungerlo ai tour B2B del sito. Se invece lo proporrai a più agenzie, o vuoi che lo prenotino da sole dall'area riservata, aggiungilo tra i **Tour B2B** (*Sito › Tour B2B*) e rifai la scheda da lì.
+
 
 **Se rispondono.** Il sito **non legge la tua posta**: le risposte arrivano alla casella del mittente che hai scelto (o, se non ne hai scelto uno, all'indirizzo delle notifiche). Appena rispondono, apri il contatto e **registra** *Ha risposto*: lo stato passa a *In dialogo* e i solleciti automatici non partono più.
 
