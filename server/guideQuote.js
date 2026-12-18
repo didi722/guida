@@ -1,7 +1,7 @@
 // Preventivo della guida per un'agenzia (richiesta arrivata per email): servizi a ore con il calcolo dal listino (festivo, notturno, auricolari)
 // e il PDF con il dettaglio dei costi, da allegare alla risposta. Senza database: si compila, si controlla e si scarica.
 import { partnerTerms, SERVICES, MAX_HOURS, HOUR_STEP } from './rates.js';
-import { PAGE, CW, COLORS, createDoc, ensure, finishDoc, fold, keyValueRows, title } from './pdf.js';
+import { PAGE, CW, COLORS, createDoc, ensure, finishDoc, fold, keyValueRows } from './pdf.js';
 import { makeT } from './i18n.js';
 import { normLang } from './langs.js';
 import { addDays, fmtDate, fromMin, isDate, isTime, nowRome, toMin } from './time.js';
@@ -129,7 +129,16 @@ export async function renderGuideQuotePdf(app, data, computed) {
   const t = makeT(lang);
   const { cfg } = app;
   const doc = createDoc(app, { title: `${t('quote.title')} · ${data.name || cfg.site.name}`, subject: t('quote.heading'), lang, label: t('quote.title') });
-  title(doc, data.name ? t('gq.for', { name: data.name }) : t('quote.title'), t('quote.heading'), data.contact || null);
+  // intestazione con la stessa aria del tariffario: occhiello, titolo e referente ben staccati
+  doc.y += 6;
+  doc.font('R').fontSize(9).fillColor(C.bronze).text(fold(String(data.name ? t('gq.for', { name: data.name }) : t('quote.title')).toUpperCase()), PAGE.m, doc.y, { width: CW, characterSpacing: 1.6 });
+  doc.y += 10;
+  doc.font('B').fontSize(26).fillColor(C.ink).text(fold(t('quote.heading')), PAGE.m, doc.y, { width: CW, lineGap: 2 });
+  if (data.contact) {
+    doc.y += 8;
+    doc.font('L').fontSize(12.5).fillColor(C.muted).text(fold(data.contact), PAGE.m, doc.y, { width: CW });
+  }
+  doc.y += 14;
 
   const meta = [[t('gq.issued'), fmtDate(data.today, lang, 'long')]];
   if (data.pax) meta.push([t('s.guests'), String(data.pax)]);
