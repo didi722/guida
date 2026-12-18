@@ -1,4 +1,5 @@
 import { html, raw } from '../html.js';
+import { MAX_OPTION_TIERS } from '../optionPolicy.js';
 import { adminLayout } from './admin.js';
 
 const YES_NO = (v) => (v ? 'sì' : 'no');
@@ -15,7 +16,7 @@ function fieldHtml(f) {
   const label = html`<span class="label">${f.label}${f.hint ? html` <em>${f.hint}</em>` : ''}</span>`;
   if (f.type === 'tiers') {
     // la tabella «se il tour è fra almeno N giorni, l'opzione dura D giorni»: righe con due numeri, qualche riga vuota per aggiungerne
-    const rows = Array.from({ length: 5 }, (_, i) => f.value[i] ?? { from: '', days: '' });
+    const rows = Array.from({ length: MAX_OPTION_TIERS }, (_, i) => f.value[i] ?? { from: '', days: '' });
     const summary = f.base.length ? f.base.map((r) => `da ${r.from} giorni: ${r.days}`).join(' · ') : '(nessuna riga)';
     return html`<fieldset class="field field-wide tiers-field"><legend class="label">${f.label}${f.hint ? html` <em>${f.hint}</em>` : ''}</legend>
       <div class="tier-rows">${rows.map((r, i) => html`<div class="tier-row"><span class="muted">Se il tour è fra almeno</span>
