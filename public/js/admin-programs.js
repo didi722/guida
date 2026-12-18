@@ -1,3 +1,34 @@
+// Nuovo programma: cercare l'azienda cliente nell'elenco e riempire i dati del suo referente.
+(function () {
+  var form = document.querySelector('[data-program-form]');
+  if (!form) return;
+  var select = form.querySelector('[data-agency]');
+  var search = form.querySelector('[data-agency-search]');
+  if (!select) return;
+  function fill() {
+    var o = select.options[select.selectedIndex];
+    if (!o || !o.value) return;
+    [['name', 'name'], ['email', 'email'], ['lang', 'lang']].forEach(function (pair) {
+      var el = form.querySelector('[name="' + pair[0] + '"]');
+      if (el && o.getAttribute('data-' + pair[1])) el.value = o.getAttribute('data-' + pair[1]);
+    });
+    var company = form.querySelector('[name="company"]');
+    if (company) company.value = o.getAttribute('data-company') || '';
+    var channel = form.querySelector('[name="channel"]');
+    if (channel) channel.value = 'b2b';
+  }
+  select.addEventListener('change', fill);
+  if (search) search.addEventListener('input', function () {
+    var q = search.value.trim().toLowerCase();
+    Array.prototype.forEach.call(select.options, function (o) {
+      if (!o.value) { o.hidden = false; return; }
+      o.hidden = q !== '' && o.text.toLowerCase().indexOf(q) === -1;
+    });
+    var shown = Array.prototype.filter.call(select.options, function (o) { return o.value && !o.hidden; });
+    if (q && shown.length === 1) { select.value = shown[0].value; fill(); }
+  });
+})();
+
 (function () {
   var form = document.getElementById('proposal-form');
   if (!form) return;

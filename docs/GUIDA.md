@@ -452,6 +452,7 @@ In Europa chi mostra recensioni deve poter dire che vengono da clienti reali: il
 
 ### Programmi di più giorni
 **Agenda › Programmi**: richieste di clienti e partner per soggiorni lunghi.
+**Una richiesta arrivata fuori dal sito** (telefono, email): apri **Nuovo programma** in fondo alla pagina. In cima puoi **cercare e scegliere l'azienda cliente** (un'agenzia registrata come partner): il programma diventa suo, lo vede nella sua area, vale la sua tariffa e la fattura va a lei; nome, email e lingua del referente si riempiono da soli (puoi cambiarli) e, se lasci vuoto il telefono, si usa il suo. Se l'azienda non è registrata lasci la scelta vuota e scrivi tu i dati.
 1. Apri la richiesta e tocca **Crea e prepara la proposta**.
 2. Compila **Titolo del programma**, **Valida fino al**, **Presentazione** (la vede il cliente), le **giornate** (**+ Aggiungi una giornata**: data, orari, titolo, descrizione, prezzo), il **Totale concordato** (vuoto = somma delle righe), l'**Acconto (%)** (0 = nessun acconto) e il testo con cosa è incluso, condizioni e cancellazione. Con la spunta *Tieni occupate le date in calendario* le giornate bloccano il calendario finché la proposta è valida; il sito segnala le **sovrapposizioni** con altri impegni.
 3. **Salva bozza** per tornarci dopo, oppure **Salva e invia al cliente**: il cliente riceve un'email con il link alla proposta e un **PDF**. (**Apri come la vede il cliente** e **PDF della proposta** per un controllo.)

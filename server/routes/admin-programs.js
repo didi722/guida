@@ -26,6 +26,7 @@ const ERR = {
   mailfail: 'La proposta è salvata e segnata come inviata, ma l’email non è partita (controlla le impostazioni SMTP). Scrivi tu al cliente con il link della pagina qui sotto.',
   refund: 'Il rimborso dell’acconto non è riuscito: fallo a mano dalla dashboard di Stripe (è scritto anche nelle note).',
   create: 'Compila nome, email e numero di persone; controlla le date.',
+  agency: 'L’azienda scelta non è tra i partner approvati: aggiorna la pagina e riprova.',
   phone: 'Il telefono va scritto con il prefisso del paese (per esempio +39 333 1234567).',
 };
 
@@ -77,17 +78,22 @@ export function adminProgramsRouter(app) {
     const where = { open: `status IN ('new','quoted','accepted')`, confirmed: `status = 'confirmed'`, archive: `status IN ('declined','closed')` };
     const counts = Object.fromEntries(Object.entries(where).map(([k, w]) => [k, db.prepare(`SELECT COUNT(*) n FROM programs WHERE ${w}`).get().n]));
     const items = db.prepare(`SELECT * FROM programs WHERE ${where[tab]} ORDER BY ${tab === 'archive' ? 'updated_at DESC' : "COALESCE(date_from, '9999') ASC, created_at DESC"} LIMIT 300`).all();
-    send(res, programsAdminPage(ctxOf(req), { tab, items, counts, flash: flash(req), error: errOf(req) }));
+    const agencies = db.prepare("SELECT id, company, contact_name, email, phone, lang FROM accounts WHERE status = 'approved' ORDER BY company COLLATE NOCASE").all();
+    send(res, programsAdminPage(ctxOf(req), { tab, items, counts, agencies, flash: flash(req), error: errOf(req) }));
   });
 
   r.post('/programs', form, (req, res) => {
     const b = req.body;
     const phone = optionalPhone(b);
     if (phone.error) return res.redirect(303, '/admin/programs?err=phone');
+    // un'azienda cliente scelta dall'elenco (agenzia registrata): il programma è suo (area agenzia, fattura), i dati lasciati vuoti si prendono da lei
+    const account = b.agency ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(Number(b.agency)) : null;
+    if (b.agency && !account) return res.redirect(303, '/admin/programs?err=agency');
     try {
       const p = createProgramRequest(app, {
-        name: b.name, email: b.email, phone: phone.value, company: b.company, dateFrom: b.dateFrom, dateTo: b.dateTo, participants: b.participants,
-        channel: b.channel === 'b2b' ? 'b2b' : 'b2c', lang: b.lang, message: b.message, flexibleDates: !b.dateFrom,
+        name: b.name || account?.contact_name, email: b.email || account?.email, phone: phone.value || account?.phone, company: account ? account.company : b.company,
+        dateFrom: b.dateFrom, dateTo: b.dateTo, participants: b.participants,
+        channel: account || b.channel === 'b2b' ? 'b2b' : 'b2c', account, lang: b.lang || account?.lang, message: b.message, flexibleDates: !b.dateFrom,
       });
       go(res, p.id, 'ok', 'created');
     } catch (err) {
