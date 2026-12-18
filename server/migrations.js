@@ -901,6 +901,23 @@ ALTER TABLE programs ADD COLUMN quote_mailed_at TEXT;
 ALTER TABLE programs ADD COLUMN expiry_reminded_at TEXT;
 `;
 
+const V50_GUIDE_QUOTES = `
+-- I preventivi creati dalla guida (Agenda › Programmi › Preventivo): una fotografia da riaprire, e la scelta di mostrarli nella tua agenda (blocco ore).
+CREATE TABLE guide_quotes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  series TEXT NOT NULL UNIQUE,                    -- il gruppo del modulo; il numero PV-XXXXXX ne deriva
+  account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+  name TEXT, client_ref TEXT,
+  data_json TEXT NOT NULL,
+  computed_json TEXT NOT NULL,
+  total_cents INTEGER NOT NULL,
+  valid_until TEXT,
+  show_in_agenda INTEGER NOT NULL DEFAULT 0,      -- 1 = le ore dei servizi sono bloccate nella tua agenda (fino alla validità)
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`;
+
 const V39_INVOICE_BATCHES = `
 -- «Paga tutto lo scaduto»: un solo pagamento con carta per più fatture dell'agenzia. Ogni riga ricorda quanto si chiedeva per fattura,
 -- così, se nel frattempo una è stata saldata in un altro modo, la sua quota si rimborsa.
@@ -1016,6 +1033,8 @@ export const MIGRATIONS = [
   V48_QUOTE_JSON,
   // v49 — avviso all'agenzia e promemoria di scadenza della proposta
   V49_QUOTE_NOTICE,
+  // v50 — preventivi creati dalla guida, da riaprire
+  V50_GUIDE_QUOTES,
 ];
 
 export function migrate(db) {

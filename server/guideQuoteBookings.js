@@ -62,6 +62,7 @@ export function acceptQuoteAsBookings(app, { series, account, data, computed }) 
   if (!errors.length) {
     // le ore ora sono prenotate: niente più blocco del preventivo né proposta da accettare
     db.prepare("DELETE FROM blocks WHERE series = ? AND kind = 'private' AND note LIKE 'Preventivo%'").run(series);
+    db.prepare('UPDATE guide_quotes SET show_in_agenda = 0 WHERE series = ?').run(series);
     const p = db.prepare("SELECT * FROM programs WHERE quote_series = ? AND status IN ('new','quoted')").get(series);
     if (p) {
       setProgramStatus(db, p.id, 'closed');
