@@ -251,6 +251,13 @@ test('opzioni dal pannello: elenco, prolunga, rilascio, durata per partner e tab
       assert.match(await res.text(), message);
     }
     assert.deepEqual(s.cfg.options.tiers, [{ fromDays: 30, days: 9 }, { fromDays: 7, days: 2 }], 'nulla è cambiato con i valori sbagliati');
+    // sette righe nel modulo (anche per chi aveva già salvato una tabella di cinque): 90 e 120 giorni si possono aggiungere
+    const seven = { ...ok };
+    [[3, 1], [7, 3], [14, 7], [30, 15], [60, 30], [90, 40], [120, 60]].forEach(([from, days], i) => { seven[`options.tiers.${i}.from`] = String(from); seven[`options.tiers.${i}.days`] = String(days); });
+    assert.equal(loc(await admin('/admin/settings/options', form(seven))), '/admin/settings?ok=saved&s=options#options');
+    assert.deepEqual(s.cfg.options.tiers.map((t) => t.fromDays), [120, 90, 60, 30, 14, 7, 3]);
+    const page = await (await admin('/admin/settings')).text();
+    for (let i = 0; i < 7; i++) assert.match(page, new RegExp(`name="options\\.tiers\\.${i}\\.from"`), `riga ${i + 1} del modulo`);
     // senza righe: nessuna opzione per i servizi vicini (si prenota direttamente)
     assert.equal(loc(await admin('/admin/settings/options', form({ 'options.firmEnabled': '1', 'options.firmFromDays': '21', 'options.firmGraceHours': '48', 'options.firmRefundPercent': '50', 'options.enabled': '1', 'options.minReleaseHours': '48', 'options.maxActive': '5', 'options.reminderHours': '24' }))), '/admin/settings?ok=saved&s=options#options');
     assert.deepEqual(s.cfg.options.tiers, []);
