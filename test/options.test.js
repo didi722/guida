@@ -15,7 +15,11 @@ const startAt = (days) => NOW + days * DAY;
 
 test('durata dell’opzione: dipende da quanto manca al tour, mai oltre il limite prima del servizio', () => {
   const w = (days, account = null, options = OPTIONS) => optionWindow({ options, account, startMs: startAt(days), nowMs: NOW });
-  assert.equal(w(90).days, 14, 'oltre 60 giorni: 14');
+  assert.equal(w(150).days, 28, 'da 120 giorni: 28');
+  assert.equal(w(120).days, 28);
+  assert.equal(w(100).days, 21, 'da 90 giorni: 21');
+  assert.equal(w(90).days, 21);
+  assert.equal(w(75).days, 14, 'da 60 giorni: 14');
   assert.equal(w(60).days, 14);
   assert.equal(w(45).days, 10, 'da 30 giorni: 10');
   assert.equal(w(20).days, 5, 'da 14 giorni: 5');
