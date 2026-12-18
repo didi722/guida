@@ -133,6 +133,7 @@
     if (el) { el.addEventListener('input', function () { rows.forEach(later); }); el.addEventListener('change', function () { rows.forEach(later); }); }
   });
   form.querySelectorAll('[name="x_price"]').forEach(function (i) { i.addEventListener('input', recomputeTotal); });
+  form.addEventListener('quote-cleared', recomputeTotal);
   if (waiveAll) waiveAll.addEventListener('change', function () {
     rows.forEach(function (row) {
       var set = waivedOf(row).filter(function (k) { return SURCH.indexOf(k) < 0; });
@@ -140,5 +141,31 @@
       row.setAttribute('data-waive', set.join(','));
       refresh(row);
     });
+  });
+})();
+
+// Rimuovere un servizio: la riga si svuota e sparisce (si può riaggiungere con «Aggiungi un servizio»); l'ultima rimasta si svuota soltanto.
+(function () {
+  var form = document.querySelector('[data-quote-form]');
+  if (!form) return;
+  form.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-remove-row]');
+    if (!btn) return;
+    var row = btn.closest('[data-row]');
+    if (!row) return;
+    row.querySelectorAll('input[type="date"], input[type="time"], input[type="text"], input:not([type])').forEach(function (i) { i.value = ''; });
+    row.querySelectorAll('select').forEach(function (sel) { sel.selectedIndex = 0; });
+    row.setAttribute('data-waive', '');
+    var live = row.querySelector('[data-live]');
+    if (live) live.innerHTML = '';
+    row._cents = null;
+    row.dispatchEvent(new CustomEvent('quote-cleared', { bubbles: true }));
+    var visible = form.querySelectorAll('[data-row]:not([hidden])');
+    if (visible.length > 1) {
+      row.setAttribute('data-extra', '');
+      row.hidden = true;
+      var add = form.querySelector('[data-add-row]');
+      if (add) add.hidden = false;
+    }
   });
 })();
