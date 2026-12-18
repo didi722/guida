@@ -1,5 +1,6 @@
 // Partner B2B nel pannello: elenco, approvazione, condizioni, listino dedicato e politica di annullo.
 import express from 'express';
+import { accountBlockers, deleteAccount } from '../accountDelete.js';
 import { activeOptionCount } from '../bookings.js';
 import { sendPartnerApproved } from '../emails.js';
 import { send } from '../http.js';
@@ -25,6 +26,7 @@ const FLASH = {
   vat: 'Partita IVA controllata: l’esito è qui sotto.',
   teamRemoved: 'Accesso tolto: quel collaboratore non può più entrare.',
   billing: 'Dati di fatturazione salvati.',
+  deleted: 'Agenzia eliminata.',
 };
 const ERR = {
   price: 'Un prezzo non è valido: scrivi un importo in euro, per esempio 24,50 (lascia vuoto per usare la tariffa standard).',
@@ -35,6 +37,7 @@ const ERR = {
   count: `Al massimo ${MAX_TIERS} scaglioni.`,
   copy: 'Scegli il partner da cui copiare.',
   transfer: 'Giorni di attesa del bonifico: scrivi un numero intero da 1 a 14 oppure lascia vuoto.',
+  hasHistory: 'Questa agenzia ha prenotazioni, fatture o programmi: non si può eliminare. Mettila su «Sospesa».',
   options: 'Durata e numero di opzioni: scrivi numeri interi (durata da 1 a 90 giorni, opzioni da 0 a 100) oppure lascia vuoto.',
   ...Object.fromEntries(['country', 'address', 'zip', 'city', 'province', 'taxCode', 'pec', 'sdi'].map((k) => [`billing-${k}`, `Dati di fatturazione non salvati: ${makeT('it')(`err.${k}`)}`])),
 };
@@ -50,7 +53,7 @@ export function adminPartnersRouter(app) {
   r.get('/partners', (req, res) => {
     const f = ['all', 'pending', 'approved'].includes(req.query.f) ? req.query.f : 'all';
     const items = db.prepare(`SELECT a.*, (SELECT COUNT(*) FROM bookings b WHERE b.account_id = a.id AND b.status = 'confirmed') AS bookings, (SELECT r.company FROM accounts r WHERE r.id = a.referred_by) AS referrer FROM accounts a ${f === 'all' ? '' : 'WHERE a.status = ?'} ORDER BY a.status = 'pending' DESC, a.created_at DESC`).all(...(f === 'all' ? [] : [f]));
-    send(res, partnersPage(ctxOf(req), { items, filter: f }));
+    send(res, partnersPage(ctxOf(req), { items, filter: f, flash: FLASH[String(req.query.ok ?? '')] ?? '' }));
   });
 
   r.get('/partners/:id', (req, res, next) => {
@@ -59,7 +62,7 @@ export function adminPartnersRouter(app) {
     const bookings = db.prepare('SELECT * FROM bookings WHERE account_id = ? ORDER BY date DESC LIMIT 100').all(a.id);
     const others = db.prepare('SELECT id, company FROM accounts WHERE id != ? ORDER BY company').all(a.id);
     const openOptions = activeOptionCount(db, a.id);
-    send(res, partnerDetailPage(ctxOf(req), a, { bookings, others, team: listMembers(db, a.id), openOptions, referrer: referrerOf(db, a), referred: referralsOf(db, a.id), lead: leadOfAccount(db, a.id), flash: FLASH[String(req.query.ok ?? '')] ?? '', error: ERR[String(req.query.err ?? '')] ?? '' }));
+    send(res, partnerDetailPage(ctxOf(req), a, { bookings, others, team: listMembers(db, a.id), openOptions, referrer: referrerOf(db, a), referred: referralsOf(db, a.id), lead: leadOfAccount(db, a.id), blockers: accountBlockers(db, a.id), flash: FLASH[String(req.query.ok ?? '')] ?? '', error: ERR[String(req.query.err ?? '')] ?? '' }));
   });
 
   // porta l'agenzia tra i contatti commerciali (se non c'è già) e apre la sua scheda lì
@@ -86,6 +89,14 @@ export function adminPartnersRouter(app) {
     );
     if (justApproved) await sendPartnerApproved(app, get(a.id));
     res.redirect(303, here(a.id, 'ok', justApproved ? 'approved' : 'partner'));
+  });
+
+  // elimina un'agenzia di prova (solo se non ha prenotazioni, fatture o programmi)
+  r.post('/partners/:id/delete', form, (req, res, next) => {
+    const a = get(req.params.id);
+    if (!a) return next();
+    if (!deleteAccount(db, a.id)) return res.redirect(303, here(a.id, 'err', 'hasHistory'));
+    res.redirect(303, '/admin/partners?ok=deleted');
   });
 
   // toglie l'accesso a un collaboratore dell'agenzia (le sue prenotazioni restano)
