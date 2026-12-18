@@ -483,7 +483,7 @@ test('presentazione a più agenzie: si rivede chi la riceve e in che lingua, poi
     assert.match(await text(bad), /Email al giorno: un numero intero tra 1 e 100/);
     assert.equal(M.sendSettings(s.app.db).dailyCap, 15);
     const good = await s.admin('/admin/leads/mail/settings', form({ dailyCap: '8', fromHour: '10', toHour: '16', minGapMin: '6', followUpDays: '10', signature: 'Davide\nGuida a Venezia' }));
-    assert.equal(loc(good), '/admin/leads/mail?ok=settings');
+    assert.equal(loc(good), '/admin/leads/templates?s=settings&ok=settings');
     assert.deepEqual([M.sendSettings(s.app.db).dailyCap, M.sendSettings(s.app.db).autoFollowUp, M.sendSettings(s.app.db).signature], [8, false, 'Davide\nGuida a Venezia']);
     // annullare
     assert.equal((await s.admin(`/admin/leads/mail/${rows[0].id}/cancel`, form({}))).status, 303);
@@ -846,7 +846,7 @@ test('ripristino: i contatti commerciali compaiono nel controllo prima di sostit
 test('Email › Da quale indirizzo partono: si vede da dove partono, si sceglie il mittente, la prova dice se il server lo accetta; il registro di Aiuto › Posta inviata mostra il mittente', async () => {
   const s = await start({ mail: { from: 'Davide Tomio <tours@example.it>', notifyTo: 'guida@example.com' } });
   try {
-    const page = await text(await s.admin('/admin/leads/mail'));
+    const page = await text(await s.admin('/admin/leads/templates?s=settings'));
     assert.match(page, /<h2>Da quale indirizzo partono<\/h2>/);
     assert.match(page, /partono da <strong>Davide Tomio &lt;tours@example\.it&gt;<\/strong>; chi risponde scrive a <strong>guida@example\.com<\/strong>/);
     assert.match(page, /Usano la stessa posta delle conferme di prenotazione/);
@@ -865,8 +865,8 @@ test('Email › Da quale indirizzo partono: si vede da dove partono, si sceglie 
 
     // il mittente tuo
     const ok = await s.admin('/admin/leads/mail/sender', form({ fromEmail: 'info@example.it', fromName: 'Davide Tomio', replyTo: '', bcc: 'copia@posteo.example' }));
-    assert.equal(loc(ok), '/admin/leads/mail?ok=sender#mittente');
-    const saved = await text(await s.admin('/admin/leads/mail?ok=sender'));
+    assert.equal(loc(ok), '/admin/leads/templates?s=settings&ok=sender#mittente');
+    const saved = await text(await s.admin('/admin/leads/templates?s=settings&ok=sender'));
     assert.match(saved, /Mittente salvato: da adesso le email commerciali partono da lì/);
     assert.match(saved, /partono da <strong>Davide Tomio &lt;info@example\.it&gt;<\/strong>; chi risponde scrive allo stesso indirizzo; ne ricevi una copia nascosta a <strong>copia@posteo\.example<\/strong>/);
     assert.doesNotMatch(saved, /Partono dallo <strong>stesso mittente delle conferme/);
@@ -874,7 +874,7 @@ test('Email › Da quale indirizzo partono: si vede da dove partono, si sceglie 
 
     // la prova
     const test = await s.admin('/admin/leads/mail/sender-test', form({ to: 'guida@example.com' }));
-    assert.equal(loc(test), '/admin/leads/mail?ok=senderTest#mittente');
+    assert.equal(loc(test), '/admin/leads/templates?s=settings&ok=senderTest#mittente');
     assert.match(await text(await s.admin(loc(test))), /Prova inviata: controlla che sia arrivata/);
     const m = s.app.mail.sent.at(-1);
     assert.deepEqual([m.to, m.subject, m.from], ['guida@example.com', 'Prova di invio dal Commerciale', { name: 'Davide Tomio', address: 'info@example.it' }]);

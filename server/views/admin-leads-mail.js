@@ -86,7 +86,7 @@ export function bulkReviewPage(ctx, { items, settings, ret = '', error = '', tem
 // ───────────── coda e storico ─────────────
 const STATE = { queued: ['chip-warn', 'In coda'], sent: ['chip-ok', 'Inviata'], failed: ['chip-err', 'Non partita'], cancelled: ['chip-done', 'Annullata'], skipped: ['chip-done', 'Saltata'] };
 
-export function mailPage(ctx, { queue, history, settings, sender, notifyTo = '', sentToday, flash = '', error = '' }) {
+export function mailPage(ctx, { queue, history, settings, sentToday, flash = '', error = '' }) {
   const body = html`
 <div class="kpis">
   <div class="kpi"><span class="kpi-l">In coda</span><strong class="kpi-n">${queue.length}</strong><span class="kpi-s">${settings.paused ? 'invio in pausa' : queue.length ? 'partono da sole' : 'nessuna'}</span></div>
@@ -94,6 +94,29 @@ export function mailPage(ctx, { queue, history, settings, sender, notifyTo = '',
   <div class="kpi ${settings.paused ? 'kpi-warn' : ''}"><span class="kpi-l">Invio automatico</span><strong class="kpi-n">${settings.paused ? 'In pausa' : 'Attivo'}</strong>
     <form method="post" action="/admin/leads/mail/${settings.paused ? 'resume' : 'pause'}"><button class="btn btn-sm btn-outline" type="submit">${settings.paused ? 'Riprendi' : 'Metti in pausa'}</button></form></div>
 </div>
+<section class="card pad lead-card"><details class="lead-fold" ${queue.length ? raw('open') : ''}><summary><h2>In coda <span class="muted">(${queue.length})</span></h2></summary>
+${queue.length
+  ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Parte</th><th>Agenzia</th><th>Oggetto</th><th>Tipo</th><th aria-label="Azioni"></th></tr></thead><tbody>
+  ${queue.map((e) => html`<tr><td>${e.eta ? html`circa ${when(e.eta)}` : settings.paused ? 'in pausa' : when(e.send_after)}</td><td><a href="/admin/leads/${e.lead_id}">${e.company}</a><br><small class="muted">${e.to_email}</small></td><td>${e.subject}</td>
+    <td>${TEMPLATE_LABEL[e.template] ?? e.template}${e.only_if_quiet ? html`<br><small class="muted">solo se non risponde</small>` : ''}</td>
+    <td class="actions"><form method="post" action="/admin/leads/mail/${e.id}/cancel"><button class="btn btn-sm btn-outline" type="submit">Annulla</button></form></td></tr>`)}</tbody></table></div>
+  <p class="small muted">Partono da sole dal lunedì al venerdì, dalle ${settings.fromHour} alle ${settings.toHour} (ora di Venezia), una alla volta con una pausa di ${settings.minGapMin} minuti, fino a ${settings.dailyCap} al giorno. Prima di ogni invio il sito ricontrolla: se l’agenzia non vuole email, ha risposto o è diventata cliente, quella email salta.</p>`
+  : html`<p class="muted">Nessuna email in coda. Dalla scheda di un contatto, o selezionando più agenzie nell’<a href="/admin/leads">elenco</a>, puoi metterne in coda.</p>`}</details>
+<p class="small muted">Orari, tetto giornaliero, firma e indirizzo mittente si cambiano in <a href="/admin/leads/templates?s=settings">Modelli › Impostazioni</a>.</p></section>
+<section class="card pad lead-card"><details class="lead-fold"><summary><h2>Email inviate <span class="muted">(${history.length})</span></h2></summary>
+${history.length
+  ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Stato</th><th>Agenzia</th><th>Oggetto</th><th>Quando</th></tr></thead><tbody>
+  ${history.map((e) => {
+    const [chip, label] = STATE[e.status] ?? ['', e.status];
+    return html`<tr><td><span class="chip ${chip}">${label}</span></td><td><a href="/admin/leads/${e.lead_id}">${e.company}</a><br><small class="muted">${e.to_email}</small></td><td>${e.subject}<br><small class="muted">${TEMPLATE_LABEL[e.template] ?? e.template}${e.note ? ` · ${e.note}` : ''}</small></td><td>${when(e.sent_at ?? e.created_at)}</td></tr>`;
+  })}</tbody></table></div>`
+  : html`<p class="muted">Ancora nessuna email.</p>`}</details></section>`;
+  return adminLayout(ctx, { title: 'Coda email commerciali', active: '/admin/leads/mail', body, flash, error });
+}
+
+// ───────────── i modelli ─────────────
+/** Mittente e tempi di invio: stanno in Modelli › Impostazioni. */
+const sendSettingsSections = ({ settings, sender, notifyTo }) => html`
 <section class="card pad lead-card" id="mittente"><h2>Da quale indirizzo partono</h2>
   <p>Adesso le email commerciali partono da <strong>${sender.label}</strong>${sender.replyTo ? html`; chi risponde scrive a <strong>${sender.replyTo}</strong>` : html`; chi risponde scrive allo stesso indirizzo`}${sender.bcc ? html`; ne ricevi una copia nascosta a <strong>${sender.bcc}</strong>` : ''}. ${sender.transport === 'sales' ? 'Usano la loro posta (SALES_SMTP_*), separata dalle conferme.' : 'Usano la stessa posta delle conferme di prenotazione.'}</p>
   ${sender.own ? '' : html`<div class="notice notice-info" role="note">Partono dallo <strong>stesso mittente delle conferme</strong>: le risposte arrivano a ${sender.replyTo ?? 'chi le legge per quell’indirizzo'} solo se chi scrive usa «Rispondi». Meglio un indirizzo che leggi tu, per esempio <strong>info@</strong> del tuo dominio.</div>`}
@@ -115,14 +138,6 @@ export function mailPage(ctx, { queue, history, settings, sender, notifyTo = '',
   <form class="form lead-b2b" method="post" action="/admin/leads/mail/sender-test"><h3>Prova di invio</h3>
     <p class="small muted">Manda un messaggio di prova dal mittente scelto. Se non arriva, il server di posta non lo accetta e qui vedi il motivo (di solito: il mittente non è consentito, o SPF/DKIM mancano).</p>
     <div class="lead-search"><label class="field"><span class="label">A</span><input type="email" name="to" required maxlength="254" value="${notifyTo}" autocomplete="off"></label><button class="btn btn-outline" type="submit">Invia una prova da qui</button></div></form></section>
-<section class="card pad lead-card"><h2>In coda</h2>
-${queue.length
-  ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Parte</th><th>Agenzia</th><th>Oggetto</th><th>Tipo</th><th aria-label="Azioni"></th></tr></thead><tbody>
-  ${queue.map((e) => html`<tr><td>${e.eta ? html`circa ${when(e.eta)}` : settings.paused ? 'in pausa' : when(e.send_after)}</td><td><a href="/admin/leads/${e.lead_id}">${e.company}</a><br><small class="muted">${e.to_email}</small></td><td>${e.subject}</td>
-    <td>${TEMPLATE_LABEL[e.template] ?? e.template}${e.only_if_quiet ? html`<br><small class="muted">solo se non risponde</small>` : ''}</td>
-    <td class="actions"><form method="post" action="/admin/leads/mail/${e.id}/cancel"><button class="btn btn-sm btn-outline" type="submit">Annulla</button></form></td></tr>`)}</tbody></table></div>
-  <p class="small muted">Partono da sole dal lunedì al venerdì, dalle ${settings.fromHour} alle ${settings.toHour} (ora di Venezia), una alla volta con una pausa di ${settings.minGapMin} minuti, fino a ${settings.dailyCap} al giorno. Prima di ogni invio il sito ricontrolla: se l’agenzia non vuole email, ha risposto o è diventata cliente, quella email salta.</p>`
-  : html`<p class="muted">Nessuna email in coda. Dalla scheda di un contatto, o selezionando più agenzie nell’<a href="/admin/leads">elenco</a>, puoi metterne in coda.</p>`}</section>
 <section class="card pad lead-card"><h2>Come e quando partono</h2>
 <form class="form" method="post" action="/admin/leads/mail/settings">
   <div class="form-grid">
@@ -135,27 +150,17 @@ ${queue.length
   </div>
   <label class="field"><span class="label">Firma <em>(vuota = nome, abilitazione e recapiti dalle <a href="/admin/settings?s=business#business">Impostazioni</a>)</em></span><textarea name="signature" rows="4" maxlength="600">${settings.signature}</textarea></label>
   <p class="small muted">Un tetto basso protegge la reputazione della tua posta: le email di presentazione partono dallo stesso indirizzo delle conferme di prenotazione. Se le agenzie le segnalano come spam, anche le conferme possono finire nella posta indesiderata.</p>
-  <div class="btn-row"><button class="btn btn-gold" type="submit">Salva</button></div></form></section>
-<section class="card pad lead-card"><h2>Ultime email</h2>
-${history.length
-  ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Stato</th><th>Agenzia</th><th>Oggetto</th><th>Quando</th></tr></thead><tbody>
-  ${history.map((e) => {
-    const [chip, label] = STATE[e.status] ?? ['', e.status];
-    return html`<tr><td><span class="chip ${chip}">${label}</span></td><td><a href="/admin/leads/${e.lead_id}">${e.company}</a><br><small class="muted">${e.to_email}</small></td><td>${e.subject}<br><small class="muted">${TEMPLATE_LABEL[e.template] ?? e.template}${e.note ? ` · ${e.note}` : ''}</small></td><td>${when(e.sent_at ?? e.created_at)}</td></tr>`;
-  })}</tbody></table></div>`
-  : html`<p class="muted">Ancora nessuna email.</p>`}</section>`;
-  return adminLayout(ctx, { title: 'Coda email commerciali', active: '/admin/leads/mail', body, flash, error });
-}
+  <div class="btn-row"><button class="btn btn-gold" type="submit">Salva</button></div></form></section>`;
 
-// ───────────── i modelli ─────────────
-export function templatesPage(ctx, { templates, key, lang, sample, flash = '', error = '' }) {
+export function templatesPage(ctx, { templates, key, lang, sample, view = 'text', settings, sender, notifyTo = '', flash = '', error = '' }) {
   const t = templates[key][lang];
   const link = (k, l) => `/admin/leads/templates?key=${k}&lang=${l}`;
   const body = html`
 <p class="muted">Sono i testi delle email commerciali, in quattro lingue. Ogni lingua ha il suo testo: modificalo come vuoi. Nei testi puoi usare i segnaposto qui sotto; il sito li sostituisce con i dati di ogni agenzia.</p>
-<div class="tabs-bar"><nav class="tabs" aria-label="Modello">${EDITABLE_KEYS.map((k) => html`<a class="tab" href="${link(k, lang)}" ${key === k ? raw('aria-current="page"') : ''}>${TEMPLATE_LABEL[k]}</a>`)}</nav>
-  <nav class="tabs" aria-label="Lingua">${LANGS.map((l) => html`<a class="tab" href="${link(key, l)}" ${lang === l ? raw('aria-current="page"') : ''}>${LANG_META[l].name}</a>`)}</nav></div>
-<form class="card pad form" method="post" action="/admin/leads/templates">
+<div class="tabs-bar"><nav class="tabs" aria-label="Modello">${EDITABLE_KEYS.map((k) => html`<a class="tab" href="${link(k, lang)}" ${view === 'text' && key === k ? raw('aria-current="page"') : ''}>${TEMPLATE_LABEL[k]}</a>`)}</nav>
+  <nav class="tabs" aria-label="Lingua">${LANGS.map((l) => html`<a class="tab" href="${link(key, l)}" ${view === 'text' && lang === l ? raw('aria-current="page"') : ''}>${LANG_META[l].name}</a>`)}</nav>
+  <nav class="tabs" aria-label="Impostazioni"><a class="tab" href="/admin/leads/templates?s=settings" ${view === 'settings' ? raw('aria-current="page"') : ''}>Impostazioni</a></nav></div>
+${view === 'settings' ? sendSettingsSections({ settings, sender, notifyTo }) : html`<form class="card pad form" method="post" action="/admin/leads/templates">
   <input type="hidden" name="key" value="${key}"><input type="hidden" name="lang" value="${lang}">
   <h2>${TEMPLATE_LABEL[key]} · ${LANG_META[lang].name} ${t.custom ? html`<span class="chip chip-accent">Modificato da te</span>` : html`<span class="chip">Testo di partenza</span>`}</h2>
   <p class="muted small">${TEMPLATE_HINT[key]}</p>
@@ -170,7 +175,7 @@ export function templatesPage(ctx, { templates, key, lang, sample, flash = '', e
 </form>
 <section class="card pad lead-card"><h2>Com’è con i dati di un’agenzia di esempio</h2>
   <p class="lead-dest"><span class="label">Oggetto</span><strong>${sample.subject}</strong></p>
-  <pre class="lead-preview">${sample.body}</pre></section>`;
+  <pre class="lead-preview">${sample.body}</pre></section>`}`;
   return adminLayout(ctx, { title: 'Modelli delle email', active: '/admin/leads/templates', body, flash, error, scripts: `<script src="/js/admin-leads.js?v=${ctx.app.assetVersion}" defer></script>` });
 }
 
