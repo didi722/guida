@@ -895,6 +895,12 @@ const V48_QUOTE_JSON = `
 ALTER TABLE programs ADD COLUMN quote_json TEXT;
 `;
 
+const V49_QUOTE_NOTICE = `
+-- Avviso all'agenzia per il preventivo mostrato come proposta (una volta sola) e promemoria della scadenza della proposta (una volta sola).
+ALTER TABLE programs ADD COLUMN quote_mailed_at TEXT;
+ALTER TABLE programs ADD COLUMN expiry_reminded_at TEXT;
+`;
+
 const V39_INVOICE_BATCHES = `
 -- «Paga tutto lo scaduto»: un solo pagamento con carta per più fatture dell'agenzia. Ogni riga ricorda quanto si chiedeva per fattura,
 -- così, se nel frattempo una è stata saldata in un altro modo, la sua quota si rimborsa.
@@ -1008,6 +1014,8 @@ export const MIGRATIONS = [
   V47_QUOTE_HOLDS,
   // v48 — fotografia del preventivo nel programma
   V48_QUOTE_JSON,
+  // v49 — avviso all'agenzia e promemoria di scadenza della proposta
+  V49_QUOTE_NOTICE,
 ];
 
 export function migrate(db) {

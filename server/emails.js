@@ -1240,6 +1240,8 @@ const PG = {
     receivedIntro: 'ho ricevuto la tua richiesta per un programma di più giorni. Ti rispondo con una proposta, di norma entro due giorni lavorativi.',
     proposalSubject: (ref) => `La tua proposta di programma a Venezia (${ref})`,
     proposalIntro: 'ecco la proposta di programma che ho preparato per te.',
+    expiringSubject: (ref, date) => `Promemoria: la proposta ${ref} scade il ${date}`,
+    expiringIntro: (date) => `la proposta di programma che ti ho mandato scade il ${date}: se ti interessa, accettala o rifiutala dal link qui sotto. Dopo quella data le date non sono più trattenute per voi.`,
     acceptedSubject: (ref) => `Proposta accettata ${ref}: manca solo l’acconto`,
     acceptedIntro: (amount) => `grazie per aver accettato la proposta! Per confermare il programma serve l’acconto di ${amount}.`,
     acceptedNoOnline: 'Ti scrivo a breve con le indicazioni per versarlo.',
@@ -1263,6 +1265,8 @@ const PG = {
     receivedIntro: 'I have received your request for a multi-day programme. I will reply with a proposal, usually within two business days.',
     proposalSubject: (ref) => `Your Venice programme proposal (${ref})`,
     proposalIntro: 'here is the programme proposal I have prepared for you.',
+    expiringSubject: (ref, date) => `Reminder: proposal ${ref} expires on ${date}`,
+    expiringIntro: (date) => `the programme proposal I sent you expires on ${date}: if you are interested, please accept or decline it from the link below. After that date the dates are no longer held for you.`,
     acceptedSubject: (ref) => `Proposal accepted ${ref}: only the deposit is missing`,
     acceptedIntro: (amount) => `thank you for accepting the proposal! To confirm the programme a deposit of ${amount} is needed.`,
     acceptedNoOnline: 'I will write shortly with the instructions to pay it.',
@@ -1286,6 +1290,8 @@ const PG = {
     receivedIntro: 'he recibido tu solicitud de un programa de varios días. Te responderé con una propuesta, normalmente en un plazo de dos días hábiles.',
     proposalSubject: (ref) => `Tu propuesta de programa en Venecia (${ref})`,
     proposalIntro: 'aquí tienes la propuesta de programa que he preparado para ti.',
+    expiringSubject: (ref, date) => `Recordatorio: la propuesta ${ref} caduca el ${date}`,
+    expiringIntro: (date) => `la propuesta de programa que te envié caduca el ${date}: si te interesa, acéptala o recházala desde el enlace de abajo. Pasada esa fecha, las fechas dejan de estar reservadas para ti.`,
     acceptedSubject: (ref) => `Propuesta aceptada ${ref}: solo falta el anticipo`,
     acceptedIntro: (amount) => `¡gracias por aceptar la propuesta! Para confirmar el programa hace falta un anticipo de ${amount}.`,
     acceptedNoOnline: 'Te escribiré en breve con las indicaciones para abonarlo.',
@@ -1309,6 +1315,8 @@ const PG = {
     receivedIntro: '複数日プログラムのご依頼を受け付けました。通常2営業日以内に、ご提案をお送りします。',
     proposalSubject: (ref) => `ヴェネツィアのプログラムのご提案（${ref}）`,
     proposalIntro: 'ご依頼をもとに作成した、プログラムのご提案をお送りします。',
+    expiringSubject: (ref, date) => `リマインダー：ご提案 ${ref} は ${date} までです`,
+    expiringIntro: (date) => `お送りしたプログラムのご提案は ${date} までです。ご検討の場合は、下のリンクからご承諾またはお断りください。期限後は日程の確保が解除されます。`,
     acceptedSubject: (ref) => `ご提案を承諾いただきました ${ref}：あとは手付金のみです`,
     acceptedIntro: (amount) => `ご提案を承諾いただき、ありがとうございます。プログラムを確定するには、${amount}の手付金が必要です。`,
     acceptedNoOnline: 'お支払い方法について、まもなくご連絡します。',
@@ -1400,6 +1408,21 @@ export async function sendProposalEmail(app, p) {
     text: programText(app, p, lang, tr.proposalIntro, { days: true, links: [[programUrl(app, p), tr.cta]] }),
     html: String(layout(app, lang, programBody(app, p, lang, tr.proposalIntro, { days: true, buttons: [[programUrl(app, p), tr.cta]] }))),
     attachments: await proposalAttachments(app, p, lang),
+    replyTo: app.cfg.mail.notifyTo || undefined,
+  });
+}
+
+/** All'agenzia: la proposta sta per scadere (una volta sola, due giorni prima). */
+export async function sendProposalExpiring(app, p) {
+  const lang = normLang(p.lang);
+  const tr = PG[lang];
+  const date = fmtDate(p.valid_until, lang, 'date');
+  const intro = tr.expiringIntro(date);
+  return app.mail.send({
+    to: p.email,
+    subject: tr.expiringSubject(p.ref, date),
+    text: programText(app, p, lang, intro, { days: true, links: [[programUrl(app, p), tr.cta]] }),
+    html: String(layout(app, lang, programBody(app, p, lang, intro, { days: true, buttons: [[programUrl(app, p), tr.cta]] }))),
     replyTo: app.cfg.mail.notifyTo || undefined,
   });
 }

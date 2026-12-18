@@ -10366,5 +10366,11 @@
   "waived",
   "sin cargo",
   "免除"
+ ],
+ "gq.number": [
+  "Preventivo n.",
+  "Quote no.",
+  "Presupuesto n.º",
+  "見積番号"
  ]
 }

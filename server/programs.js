@@ -1,7 +1,7 @@
 // Programmi di più giorni: richiesta → proposta → accettazione (con acconto) → date bloccate in calendario.
 import { loadAvailabilityContext } from './availability.js';
 import { tx } from './db.js';
-import { sendProgramAccepted, sendProgramConfirmed, sendProgramReceived, sendProposalEmail, notifyGuideProgram } from './emails.js';
+import { sendProgramAccepted, sendProgramConfirmed, sendProgramReceived, sendProposalEmail, sendProposalExpiring, notifyGuideProgram } from './emails.js';
 import { addDays, isDate, isTime, nowRome, toMin } from './time.js';
 import { cleanText, isEmail, newRef, newToken } from './util.js';
 import { normLang, pick } from './langs.js';
@@ -319,6 +319,22 @@ export function createProgramServices(app) {
       return { outcome: refundFailed ? 'refund_failed' : 'closed', refundedCents: refunded, program: getProgram(db, id) };
     },
   };
+
+  // promemoria alle agenzie: la proposta scade tra due giorni o meno (una volta sola). Per i preventivi della guida solo se l'agenzia era stata avvisata.
+  svc.sweepExpiring = async (nowMs = Date.now()) => {
+    const today = nowRome(nowMs).date;
+    const rows = db.prepare(`SELECT * FROM programs WHERE status = 'quoted' AND account_id IS NOT NULL AND expiry_reminded_at IS NULL AND valid_until >= ? AND valid_until <= ? AND (quote_json IS NULL OR quote_mailed_at IS NOT NULL)`).all(today, addDays(today, 2));
+    let sent = 0;
+    for (const p of rows) {
+      const claimed = db.prepare('UPDATE programs SET expiry_reminded_at = ? WHERE id = ? AND expiry_reminded_at IS NULL').run(new Date(nowMs).toISOString(), p.id).changes;
+      if (claimed !== 1) continue;
+      let ok = false;
+      try { ok = !!(await sendProposalExpiring(app, p)); } catch (err) { console.error(`[programma] promemoria ${p.ref} non inviato:`, err.message); }
+      if (ok) sent++; else db.prepare('UPDATE programs SET expiry_reminded_at = NULL WHERE id = ?').run(p.id); // riprova al prossimo giro
+    }
+    return sent;
+  };
+  app.jobs.push((nowMs) => svc.sweepExpiring(nowMs));
 
   app.payables.register('program', {
     find: (ref) => getProgramByRef(db, ref),
