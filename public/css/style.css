@@ -1411,3 +1411,8 @@ ol.info-list { list-style: decimal; }
 .quote-summary-list { display: grid; gap: .9rem; }
 .quote-summary-list li { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .9rem; border-bottom: 1px solid var(--line, #e7e0d0); }
 .quote-summary-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.15rem; }
+.lead-fold > summary { cursor: pointer; list-style: none; } .lead-fold > summary::-webkit-details-marker { display: none; }
+.lead-fold > summary h2 { display: inline; margin: 0; } .lead-fold > summary::before { content: '▸ '; color: var(--accent-text); } .lead-fold[open] > summary::before { content: '▾ '; }
+.lead-fold[open] > summary { margin-bottom: 12px; }
+.lead-move { display: inline-block; margin-right: 6px; vertical-align: top; } .lead-move > summary { list-style: none; cursor: pointer; } .lead-move > summary::-webkit-details-marker { display: none; }
+.lead-move[open] { display: block; margin-bottom: 8px; } .lead-move .form { margin-top: 8px; gap: 8px; }

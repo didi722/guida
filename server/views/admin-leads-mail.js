@@ -86,7 +86,7 @@ export function bulkReviewPage(ctx, { items, settings, ret = '', error = '', tem
 // ───────────── coda e storico ─────────────
 const STATE = { queued: ['chip-warn', 'In coda'], sent: ['chip-ok', 'Inviata'], failed: ['chip-err', 'Non partita'], cancelled: ['chip-done', 'Annullata'], skipped: ['chip-done', 'Saltata'] };
 
-export function mailPage(ctx, { queue, history, settings, sentToday, flash = '', error = '' }) {
+export function mailPage(ctx, { queue, history, settings, sentToday, today = '', flash = '', error = '' }) {
   const body = html`
 <div class="kpis">
   <div class="kpi"><span class="kpi-l">In coda</span><strong class="kpi-n">${queue.length}</strong><span class="kpi-s">${settings.paused ? 'invio in pausa' : queue.length ? 'partono da sole' : 'nessuna'}</span></div>
@@ -99,7 +99,12 @@ ${queue.length
   ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Parte</th><th>Agenzia</th><th>Oggetto</th><th>Tipo</th><th aria-label="Azioni"></th></tr></thead><tbody>
   ${queue.map((e) => html`<tr><td>${e.eta ? html`circa ${when(e.eta)}` : settings.paused ? 'in pausa' : when(e.send_after)}</td><td><a href="/admin/leads/${e.lead_id}">${e.company}</a><br><small class="muted">${e.to_email}</small></td><td>${e.subject}</td>
     <td>${TEMPLATE_LABEL[e.template] ?? e.template}${e.only_if_quiet ? html`<br><small class="muted">solo se non risponde</small>` : ''}</td>
-    <td class="actions"><form method="post" action="/admin/leads/mail/${e.id}/cancel"><button class="btn btn-sm btn-outline" type="submit">Annulla</button></form></td></tr>`)}</tbody></table></div>
+    <td class="actions"><details class="lead-move"><summary class="btn btn-sm btn-outline">Sposta</summary>
+      <form method="post" action="/admin/leads/mail/${e.id}/move" class="form">
+        <div class="btn-row"><button class="btn btn-sm btn-gold" type="submit" name="to" value="first">Per prima</button><button class="btn btn-sm btn-outline" type="submit" name="to" value="last">In fondo</button></div>
+        <label class="field"><span class="label">Non prima del giorno</span><input type="date" name="date" min="${today}"></label>
+        <button class="btn btn-sm btn-outline" type="submit" name="to" value="date">Sposta a quel giorno</button></form></details>
+      <form method="post" action="/admin/leads/mail/${e.id}/cancel"><button class="btn btn-sm btn-outline" type="submit">Annulla</button></form></td></tr>`)}</tbody></table></div>
   <p class="small muted">Partono da sole dal lunedì al venerdì, dalle ${settings.fromHour} alle ${settings.toHour} (ora di Venezia), una alla volta con una pausa di ${settings.minGapMin} minuti, fino a ${settings.dailyCap} al giorno. Prima di ogni invio il sito ricontrolla: se l’agenzia non vuole email, ha risposto o è diventata cliente, quella email salta.</p>`
   : html`<p class="muted">Nessuna email in coda. Dalla scheda di un contatto, o selezionando più agenzie nell’<a href="/admin/leads">elenco</a>, puoi metterne in coda.</p>`}</details>
 <p class="small muted">Orari, tetto giornaliero, firma e indirizzo mittente si cambiano in <a href="/admin/leads/templates?s=settings">Modelli › Impostazioni</a>.</p></section>
