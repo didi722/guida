@@ -48,6 +48,7 @@ ${errors.length ? html`<div class="notice notice-error" role="alert"><ul class="
       <label class="field field-wide"><span class="label">Descrizione <em>(compare nel PDF)</em></span><input name="r_desc" maxlength="300" value="${r.desc}"></label>
       <label class="field"><span class="label">Prezzo concordato (€) <em>(facoltativo)</em></span><input name="r_price" inputmode="decimal" value="${r.price}"></label>
     </div>
+    <p class="btn-row"><button class="btn btn-link-danger btn-sm" type="button" data-remove-row>Rimuovi questo servizio</button></p>
     <div class="quote-live" data-live aria-live="polite">${result(i) ? html`<p class="small"><strong>${eur(result(i).totalCents)}</strong>${result(i).lines.length > 1 ? html` · ${result(i).lines.map((l) => `${l.label}: ${l.waived ? 'abbuonato' : eur(l.cents)}`).join(' · ')}` : ''}${result(i).listCents != null && result(i).listCents !== result(i).totalCents ? html` <span class="muted">(da listino: ${eur(result(i).listCents)})</span>` : ''}</p>` : ''}</div>
   </div>`)}
   <p class="btn-row"><button class="btn btn-outline btn-sm" type="button" data-add-row hidden>+ Aggiungi un servizio</button></p>
