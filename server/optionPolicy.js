@@ -10,13 +10,15 @@ const HOUR = 3_600_000;
 
 /** «Se il tour è fra almeno N giorni, l'opzione dura D giorni»: punto di partenza, si cambia dal pannello. */
 export const DEFAULT_OPTION_TIERS = [
+  { fromDays: 120, days: 28 },
+  { fromDays: 90, days: 21 },
   { fromDays: 60, days: 14 },
   { fromDays: 30, days: 10 },
   { fromDays: 14, days: 5 },
   { fromDays: 7, days: 3 },
   { fromDays: 3, days: 1 },
 ];
-export const MAX_OPTION_TIERS = 5;
+export const MAX_OPTION_TIERS = 7;
 
 /** Righe valide della tabella, dalla più lontana alla più vicina. */
 export function normalizeOptionTiers(rows) {
