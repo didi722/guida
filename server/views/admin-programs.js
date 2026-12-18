@@ -28,7 +28,7 @@ export const statusChip = (p) => {
 
 const dateRange = (p) => (p.date_from ? `${fmtDate(p.date_from, 'it', 'short')}${p.date_to ? ' → ' + fmtDate(p.date_to, 'it', 'short') : ''}${p.flexible_dates ? ' (flessibili)' : ''}` : p.flexible_dates ? 'flessibili' : 'da definire');
 
-export function programsAdminPage(ctx, { tab, items, counts, flash, error, values = {} }) {
+export function programsAdminPage(ctx, { tab, items, counts, agencies = [], flash, error, values = {} }) {
   const tabs = [['open', 'Da gestire'], ['confirmed', 'Confermati'], ['archive', 'Archivio']];
   const body = html`
 <div class="tabs">${tabs.map(([k, l]) => html`<a href="/admin/programs?tab=${k}" ${tab === k ? raw('aria-current="page"') : ''}>${l}${counts[k] ? ` (${counts[k]})` : ''}</a>`)}</div>
@@ -45,9 +45,16 @@ ${items.length
 
 <details class="card pad how-to" ${error ? raw('open') : ''}>
   <summary>Nuovo programma (richiesta arrivata per telefono o email)</summary>
-  <form method="post" action="/admin/programs" class="form">
+  <form method="post" action="/admin/programs" class="form" data-program-form>
+    ${agencies.length
+      ? html`<div class="form-grid">
+      <label class="field"><span class="label">Cerca l’azienda cliente</span><input type="search" data-agency-search placeholder="Scrivi parte del nome" autocomplete="off"></label>
+      <label class="field"><span class="label">Azienda cliente <em>(agenzia registrata come partner)</em></span><select name="agency" data-agency><option value="">— nessuna: cliente privato o azienda non registrata —</option>${agencies.map((a) => html`<option value="${a.id}" data-name="${a.contact_name ?? ''}" data-email="${a.email ?? ''}" data-phone="${a.phone ?? ''}" data-company="${a.company}" data-lang="${a.lang ?? ''}" ${String(values.agency ?? '') === String(a.id) ? raw('selected') : ''}>${a.company}</option>`)}</select></label>
+    </div>
+    <p class="small muted">Scegliendola, il programma è suo: lo vede nella sua area, vale la tariffa agenzia e la fattura va a lei. Nome, email e lingua si riempiono da soli con quelli del suo referente (puoi cambiarli: per esempio un collega); se lasci vuoto il telefono si usa il suo.</p>`
+      : ''}
     <div class="form-grid">
-      <label class="field"><span class="label">Nome</span><input name="name" required maxlength="120" value="${values.name ?? ''}"></label>
+      <label class="field"><span class="label">Nome del referente</span><input name="name" required maxlength="120" value="${values.name ?? ''}"></label>
       <label class="field"><span class="label">Email</span><input type="email" name="email" required maxlength="200" value="${values.email ?? ''}"></label>
       ${phoneField(ADMIN_CTX, { value: values.phone ?? '', cc: values.phone_cc ?? '', defaultCc: 'IT', label: 'Telefono' })}
       <label class="field"><span class="label">Azienda <em>(se agenzia/DMC)</em></span><input name="company" maxlength="160" value="${values.company ?? ''}"></label>
@@ -61,7 +68,7 @@ ${items.length
     <button class="btn btn-gold" type="submit">Crea e prepara la proposta</button>
   </form>
 </details>`;
-  return adminLayout(ctx, { title: 'Programmi di più giorni', active: '/admin/programs', body, flash, error });
+  return adminLayout(ctx, { title: 'Programmi di più giorni', active: '/admin/programs', body, flash, error, scripts: `<script src="/js/admin-programs.js?v=${ctx.app.assetVersion}" defer></script>` });
 }
 
 /** Righe iniziali del modulo: quelle salvate più qualche riga vuota (date precompilate dalla richiesta). */

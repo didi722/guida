@@ -960,6 +960,18 @@ test('programmi: il partner B2B ha il modulo precompilato e il programma resta c
     const anon = await s.jar()('/it/programs', form({ name: 'Anna', email: 'anna@example.com', participants: '2', channel: 'b2b', clientRef: 'X', consent: '1' }));
     assert.equal(anon.status, 303);
     assert.equal(s.app.db.prepare('SELECT channel FROM programs WHERE email = ?').get('anna@example.com').channel, 'b2c');
+    // dal pannello: si sceglie l'azienda cliente dall'elenco e il programma è suo; i dati lasciati vuoti vengono da lei
+    const list = await (await admin('/admin/programs')).text();
+    assert.match(list, new RegExp(`<option value="${id}"[^>]*data-email="dmc@example\\.com"`));
+    assert.match(list, /data-agency-search/);
+    const day = nowRome(Date.now() + 40 * 86_400_000).date;
+    const mk = await admin('/admin/programs', form({ agency: String(id), name: '', email: '', dateFrom: day, participants: '12', message: 'Gruppo Sadot' }));
+    assert.equal(mk.status, 303);
+    const q = s.app.db.prepare('SELECT * FROM programs WHERE message = ?').get('Gruppo Sadot');
+    assert.deepEqual([q.account_id, q.channel, q.company, q.name, q.email], [id, 'b2b', 'Venice DMC', 'Giulia', 'dmc@example.com']);
+    assert.match(mk.headers.get('location'), /ok=created/);
+    // un'azienda che non c'è, o non approvata, non si accetta
+    assert.match((await admin('/admin/programs', form({ agency: '99999', name: 'X', email: 'x@example.com', participants: '2' }))).headers.get('location'), /err=agency/);
   } finally {
     s.close();
   }
