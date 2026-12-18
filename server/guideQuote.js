@@ -4,7 +4,7 @@ import { partnerTerms, SERVICES, MAX_HOURS, HOUR_STEP } from './rates.js';
 import { PAGE, CW, COLORS, createDoc, ensure, finishDoc, fold, keyValueRows, title } from './pdf.js';
 import { makeT } from './i18n.js';
 import { normLang } from './langs.js';
-import { addDays, fmtDate, isDate, isTime, nowRome } from './time.js';
+import { addDays, fmtDate, fromMin, isDate, isTime, nowRome, toMin } from './time.js';
 import { cleanText, formatMoney, parseEuros } from './util.js';
 
 const C = COLORS;
@@ -41,6 +41,8 @@ export function parseQuoteForm(body = {}, { nowMs = Date.now() } = {}) {
     validUntil: isDate(body.validUntil) ? body.validUntil : '',
     clientRef: cleanText(body.clientRef, 120),
     waiveAll: body.waiveAll === '1' || body.waiveAll === 'on',
+    block: body.block === '1' || body.block === 'on',
+    blockSeries: /^[0-9a-f]{12}$/.test(String(body.blockSeries ?? '')) ? String(body.blockSeries) : '',
     notes: String(body.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 1500),
     rows: rows.filter((r) => !r.empty),
     extras,
@@ -100,6 +102,26 @@ export function computeQuote(app, data, account = null) {
   if (!rows.length) errors.push('Aggiungi almeno un servizio.');
   return { rows, extras, totalCents, errors };
 }
+
+/**
+ * Le ore del preventivo da togliere dalle disponibilità: una per servizio, dall'orario di inizio per la durata dei servizio
+ * (al massimo fino a mezzanotte); senza orario di inizio si blocca tutto il giorno (00:00–23:59, come «tutto il giorno» in agenda).
+ */
+export function quoteBlocks(data, computed) {
+  return computed.rows.filter((r) => r.ok).map((r) => {
+    const timed = isTime(r.start);
+    const end = timed ? Math.min(toMin(r.start) + Math.round(r.hoursNum * 60), 23 * 60 + 59) : 23 * 60 + 59;
+    return {
+      date: r.date,
+      start: timed ? r.start : '00:00',
+      end: fromMin(end),
+      allDay: !timed,
+      title: `Preventivo${data.name ? ` · ${data.name}` : ''}`,
+      details: [SERVICE_IT[r.service], `${String(r.hoursNum).replace('.', ',')} h`, r.desc].filter(Boolean).join(' · '),
+    };
+  });
+}
+const SERVICE_IT = { guide: 'Guida', assistant: 'Assistente in loco', leader: 'Tour leader', meetgreet: 'Meet & greet' };
 
 /** Il PDF del preventivo: per ogni servizio il dettaglio dei costi, poi il totale, le note e la validità. */
 export async function renderGuideQuotePdf(app, data, computed) {

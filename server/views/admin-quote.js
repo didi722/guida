@@ -15,7 +15,7 @@ const hoursText = (h) => String(h).replace('.', ',');
 /**
  * @param {object} o agencies (elenco), values (i campi del modulo già puliti), computed (risultato di computeQuote o null), errors, rowsShown
  */
-export function guideQuotePage(ctx, { agencies, values, computed = null, errors = [] }) {
+export function guideQuotePage(ctx, { agencies, values, computed = null, errors = [], blocked = null }) {
   const v = values;
   const rows = Array.from({ length: MAX_ROWS }, (_, i) => v.rows[i] ?? { date: '', start: '', service: 'guide', hours: '', desc: '', price: '' });
   const extras = Array.from({ length: MAX_EXTRAS }, (_, i) => v.extras[i] ?? { desc: '', price: '' });
@@ -25,7 +25,9 @@ export function guideQuotePage(ctx, { agencies, values, computed = null, errors 
 <p class="back-link"><a href="/admin/programs">← Programmi</a></p>
 <p class="muted">Una richiesta arrivata per email: scegli i servizi, il sito calcola il prezzo dal tuo listino agenzie (festivi, notturno e auricolari compresi) e scarichi il PDF con il dettaglio dei costi, da allegare alla tua risposta. Non invia nulla e non salva nulla.</p>
 ${errors.length ? html`<div class="notice notice-error" role="alert"><ul class="plain">${errors.map((e) => html`<li>${e}</li>`)}</ul></div>` : ''}
+${blocked ? html`<div class="notice ${blocked.over ? 'notice-err' : 'notice-ok'}" role="status">${blocked.days} ${blocked.days === 1 ? 'servizio bloccato' : 'servizi bloccati'} nelle tue disponibilità (li trovi in Agenda come «Preventivo»).${blocked.over ? ' Attenzione: in alcuni di questi orari hai già prenotazioni.' : ''}</div>` : ''}
 <form method="post" action="/admin/quote" class="card pad form" data-quote-form>
+  <input type="hidden" name="blockSeries" value="${v.blockSeries ?? ''}">
   <h2>A chi</h2>
   <div class="form-grid">
     <label class="field"><span class="label">Azienda cliente <em>(agenzia registrata come partner: usa le sue tariffe)</em></span><select name="agency" data-agency><option value="">— nessuna —</option>${agencies.map((a) => html`<option value="${a.id}" data-company="${a.company}" data-contact="${a.contact_name ?? ''}" data-lang="${a.lang ?? ''}" ${sel(String(v.agency ?? '') === String(a.id))}>${a.company}${a.discount_percent > 0 || a.has_own_rates ? ' · tariffe dedicate' : ''}</option>`)}</select></label>
@@ -55,6 +57,7 @@ ${errors.length ? html`<div class="notice notice-error" role="alert"><ul class="
   <h2>Altre voci <em class="muted small">(facoltative: un importo qualsiasi, per esempio auricolari o biglietti)</em></h2>
   <div class="form-grid">${extras.map((x) => html`<label class="field field-wide"><span class="label">Descrizione</span><input name="x_desc" maxlength="200" value="${x.desc}"></label><label class="field"><span class="label">Importo (€)</span><input name="x_price" inputmode="decimal" value="${x.price}"></label>`)}</div>
   <label class="field"><span class="label">Note nel PDF <em>(cosa non è incluso, condizioni…)</em></span><textarea name="notes" rows="4" maxlength="1500">${v.notes}</textarea></label>
+  <label class="check"><input type="checkbox" name="block" value="1" ${v.block ? raw('checked') : ''}> <span><strong>Blocca queste ore nelle mie disponibilità</strong> <em class="muted">— ogni servizio diventa un impegno in Agenda: dall’orario di inizio per la sua durata, oppure tutto il giorno se non scrivi l’orario. Vale quando premi «Calcola» o «Scarica il PDF»; se cambi qualcosa e lo ripremi il blocco si aggiorna, se togli la spunta si toglie.</em></span></label>
   <div class="card pad quote-total"><span class="label">Totale</span> <strong class="num" data-total>${computed ? eur(computed.totalCents) : '—'}</strong></div>
   <div class="btn-row"><button class="btn btn-outline" type="submit" name="action" value="calc">Calcola</button><button class="btn btn-gold" type="submit" name="action" value="pdf">Scarica il PDF</button></div>
 </form>`;
