@@ -302,6 +302,7 @@ export function optionActions(ctx, b, { st, nextUrl = '', group = null }) {
 export function bookingPage(ctx, b, { flash = '', payLater = false, nextUrl = '', owner = false, invoice = null, invite = null, group = null, openEdit = false } = {}) {
   const { t, lang, u, app } = ctx;
   const { cfg } = app;
+  const ownerChange = owner ? changeBox(ctx, b) : ''; // il riquadro «Persone, data od ore» dell’agenzia: se c’è, il testo non dice «scrivimi per modifiche»
   const tour = app.content.tour(b.tour_slug);
   const ti = tour.i18n[lang];
   const meet = meetingOf(tour, b, lang);
@@ -360,7 +361,7 @@ export function bookingPage(ctx, b, { flash = '', payLater = false, nextUrl = ''
       <div><dt>${t('s.meeting')}</dt><dd>${meet.text}${meet.url ? html` · <a href="${meet.url}" target="_blank" rel="noopener">${t('tour.openMap')}</a>` : ''}</dd></div>
       ${b.tour_lang && LANG_META[b.tour_lang] ? html`<div><dt>${t('s.tourLang')}</dt><dd>${LANG_META[b.tour_lang].name}</dd></div>` : ''}
       ${themeText(b, lang) ? html`<div><dt>${t('f.theme')}</dt><dd>${themeText(b, lang)}</dd></div>` : ''}
-      <div><dt>${t('s.name')}</dt><dd>${b.name} · ${b.email}${b.phone ? ' · ' + b.phone : ''}</dd></div>
+      <div><dt>${t(owner ? 'quotes.col.client' : 's.name')}</dt><dd>${b.name} · ${b.email}${b.phone ? ' · ' + b.phone : ''}</dd></div>
       ${b.client_ref ? html`<div><dt>${t('f.clientRef')}</dt><dd>${b.client_ref}</dd></div>` : ''}
       ${owner && b.booked_by_name ? html`<div><dt>${t('partner.col.by')}</dt><dd>${b.booked_by_name}</dd></div>` : ''}
       ${b.notes ? html`<div><dt>${t('f.notes')}</dt><dd>${b.notes}</dd></div>` : ''}
@@ -398,12 +399,12 @@ export function bookingPage(ctx, b, { flash = '', payLater = false, nextUrl = ''
       ${st.percent > 0 && inviteOwed > 0 ? html`<p class="policy-box warn small">${t('booking.inviteOwed', { amount: formatMoney(inviteOwed, lang, b.currency) })}</p>` : ''}
       ${st.percent > 0
         ? html`<form method="post" action="${base}/cancel" class="cancel-form" data-confirm="${inviteOwed > 0 ? t('booking.confirmCancelInvite', { amount: formatMoney(inviteOwed, lang, b.currency) }) : st.percent < 100 && b.payment_status !== 'paid' ? t('booking.confirmCancelFee') : t('booking.confirmCancel')}"><input type="hidden" name="t" value="${b.token}"><button class="btn btn-link-danger" type="submit">${t('booking.cancelBtn')}</button></form>`
-        : st.started ? '' : html`<p class="small muted">${t('booking.contactForChanges')} <a href="mailto:${cfg.site.email}">${cfg.site.email}</a>${cfg.site.whatsapp ? html` · <a href="https://wa.me/${cfg.site.whatsapp}">WhatsApp</a>` : ''}</p>`}`
+        : st.started ? '' : html`<p class="small muted">${t(ownerChange ? 'booking.contactForCancel' : 'booking.contactForChanges')} <a href="mailto:${cfg.site.email}">${cfg.site.email}</a>${cfg.site.whatsapp ? html` · <a href="https://wa.me/${cfg.site.whatsapp}">WhatsApp</a>` : ''}</p>`}`
       : invoiceBtn || rebook ? html`<p class="btn-row">${invoiceBtn}${rebook}</p>` : ''}
     ${owner && b.status === 'confirmed' && b.payment_method === 'invoice' && !invoice ? html`<p class="small muted">${t('partner.docs.invoiceLater')}</p>` : ''}
     ${owner && b.status === 'confirmed' && b.payment_method === 'invoice' && b.payment_status === 'unpaid' ? bookingPayBlock(ctx, b, invoice) : ''}
   </div>
-  ${owner ? changeBox(ctx, b) : ''}
+  ${ownerChange || ''}
   ${owner && b.channel === 'b2b' ? documentsBox(ctx, { ref: b.ref, bookings: [b] }) : ''}
   ${owner && isEditable(b)
     ? html`<details class="card fold" id="edit" ${/^edit-/.test(flash) || openEdit ? raw('open') : ''}><summary><h2>${t('partner.edit.title')}</h2></summary>

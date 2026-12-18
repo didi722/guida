@@ -158,7 +158,7 @@ export function packagePage(ctx, group, bookings, { flash = '', owner = false } 
       })}
     </tbody><tfoot><tr><th colspan="4">${t('pkg.total')}</th><th class="num">${money(packageTotal(bookings))}</th><th></th></tr></tfoot></table></div>
     <dl class="summary-list">
-      <div><dt>${t('s.name')}</dt><dd>${group.name} · ${group.email}${group.phone ? ' · ' + group.phone : ''}</dd></div>
+      <div><dt>${t(owner ? 'quotes.col.client' : 's.name')}</dt><dd>${group.name} · ${group.email}${group.phone ? ' · ' + group.phone : ''}</dd></div>
       ${group.notes ? html`<div><dt>${t('f.notes')}</dt><dd>${group.notes}</dd></div>` : ''}
     </dl>
 

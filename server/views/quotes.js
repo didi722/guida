@@ -36,7 +36,7 @@ export function quotesPage(ctx, { quotes, team = false, flash = '', error = '' }
       <td data-label="${t('b2b.state')}">${chip(t, statusOf(q, today))}</td>
       <td class="pb-actions"><div class="pb-actions-in"><a class="btn btn-outline btn-sm" href="${u(`/b2b/quotes/${q.ref}`)}">${t('partner.act.open')}</a></div></td></tr>`)}
     </tbody></table></div>`
-    : html`<div class="card pad center empty-state"><p>${t('quotes.empty')}</p><p class="btn-row center"><a class="btn btn-gold" href="${u('/b2b/package')}">${t('pkg.title')}</a></p></div>`}
+    : html`<div class="card pad center empty-state"><p>${t('quotes.empty')}</p><p class="btn-row center"><a class="btn btn-gold" href="${u('/book')}">${t('partner.nav.new')}</a></p></div>`}
 </div></section>`;
   return page(ctx, { title: t('quotes.nav'), path: `/${lang}/b2b/quotes`, body, noindex: true, activeNav: 'b2b-account', area: 'partner' });
 }
