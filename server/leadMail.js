@@ -1,6 +1,7 @@
 // Commerciale › Coda email: i modelli di presentazione (modificabili, in italiano, inglese, spagnolo e giapponese), come si compongono e si
 // firmano, il link per non riceverne altre e la coda d'invio. Funzioni su database e configurazione, senza rete: l'invio è in leadServices.js.
-import { signToken, verifyToken } from './auth.js';
+import crypto from 'node:crypto';
+import { verifyToken } from './auth.js';
 import { getSetting, setSetting } from './db.js';
 import { esc } from './html.js';
 import { LANGS, normLang, pick } from './langs.js';
@@ -524,13 +525,21 @@ export function composeEmail(app, { lead, contact = null, template = 'presentati
 }
 
 // ───────────── link per non ricevere più email ─────────────
-const TEN_YEARS = 10 * 365 * 24 * 3600_000;
-/** Il collegamento nel piede di ogni email: firmato, senza nulla da conservare nel database; vale anni (una vecchia email deve poter ancora disiscriversi). */
-export const unsubscribeToken = (cfg, leadId, nowMs = Date.now()) => signToken(cfg.sessionSecret, { k: 'lead-out', id: Number(leadId), exp: nowMs + TEN_YEARS });
-export const unsubscribeUrl = (app, leadId, lang, nowMs = Date.now()) => `${app.cfg.baseUrl}/${normLang(lang)}/b2b/unsubscribe/${unsubscribeToken(app.cfg, leadId, nowMs)}`;
-/** @returns {number|null} il contatto a cui si riferisce il collegamento */
+/** Il collegamento nel piede di ogni email: corto (numero del contatto + firma di 12 caratteri), senza nulla da conservare nel database; non scade mai (una vecchia email deve poter ancora disiscriversi). */
+const unsubSig = (cfg, id) => crypto.createHmac('sha256', cfg.sessionSecret).update(`lead-out:${id}`).digest('base64url').slice(0, 12);
+export const unsubscribeToken = (cfg, leadId) => `${Number(leadId).toString(36)}.${unsubSig(cfg, Number(leadId))}`;
+export const unsubscribeUrl = (app, leadId, lang) => `${app.cfg.baseUrl}/${normLang(lang)}/b2b/unsubscribe/${unsubscribeToken(app.cfg, leadId)}`;
+/** @returns {number|null} il contatto a cui si riferisce il collegamento (anche i vecchi collegamenti lunghi, già spediti, continuano a funzionare) */
 export function leadOfToken(cfg, token) {
-  const p = verifyToken(cfg.sessionSecret, token);
+  const t = String(token ?? '');
+  const short = /^([0-9a-z]{1,8})\.([\w-]{12})$/.exec(t);
+  if (short) {
+    const id = parseInt(short[1], 36);
+    const want = Buffer.from(unsubSig(cfg, id));
+    const got = Buffer.from(short[2]);
+    if (Number.isInteger(id) && id > 0 && want.length === got.length && crypto.timingSafeEqual(want, got)) return id;
+  }
+  const p = verifyToken(cfg.sessionSecret, t);
   return p?.k === 'lead-out' && Number.isInteger(p.id) ? p.id : null;
 }
 
@@ -573,6 +582,7 @@ export function renderOutgoing(app, { lead, lang, subject, body, preview = false
 const iso = (ms) => new Date(ms).toISOString();
 export const COLD_TEMPLATES = ['presentation', 'followup'];
 
+
 /**
  * Mette un'email in coda (o la prepara per partire subito, con `sendAfter` adesso). Non parte da sola finché non è il suo momento.
  * @throws {LeadError} 'notfound' | 'email' | 'blocked' (non vuole email) | 'empty' | 'placeholder' | 'duplicate' (c'è già una uguale in coda per lo stesso indirizzo: ai colleghi della stessa agenzia si può scrivere)
@@ -605,6 +615,23 @@ export const queuedCount = (db) => Number(db.prepare("SELECT COUNT(*) AS n FROM 
 /** Annulla un'email ancora in coda. @returns {boolean} */
 export function cancelEmail(db, id, note = 'Annullata da te') {
   return db.prepare("UPDATE lead_emails SET status = 'cancelled', note = ? WHERE id = ? AND status = 'queued'").run(note, Number(id)).changes === 1;
+}
+
+/**
+ * Sposta un'email ancora in coda: «first» la fa partire per prima, «last» la mette in fondo, una data (AAAA-MM-GG) non prima di quel giorno.
+ * La coda parte per orario di invio e poi per ordine di arrivo, quindi basta cambiare «non prima di».
+ * @returns {boolean} false se l'email non è più in coda
+ */
+export function moveEmail(db, id, to, nowMs = Date.now()) {
+  const e = getEmail(db, id);
+  if (!e || e.status !== 'queued') return false;
+  const others = queuedEmails(db).filter((x) => x.id !== e.id);
+  let at;
+  if (to === 'first') at = Math.min(nowMs, ...others.map((x) => Date.parse(x.send_after) || nowMs)) - 1000;
+  else if (to === 'last') at = Math.max(nowMs, ...others.map((x) => Date.parse(x.send_after) || 0)) + 1000;
+  else at = Math.max(nowMs, localToInstant(String(to), `${String(sendSettings(db).fromHour).padStart(2, '0')}:00`));
+  db.prepare("UPDATE lead_emails SET send_after = ? WHERE id = ? AND status = 'queued'").run(iso(at), e.id);
+  return true;
 }
 
 /** Il giorno di Venezia che contiene l'istante, come intervallo di istanti [da, a). */

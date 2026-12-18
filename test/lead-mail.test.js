@@ -1,4 +1,5 @@
 // Commerciale › Coda email: modelli, firma e link per non ricevere più email, coda con tetto giornaliero, sollecito condizionato, invito al sito e profilo B2B creato dalla guida.
+import { signToken } from '../server/auth.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { passwordFingerprint, verifyToken } from '../server/auth.js';
@@ -112,7 +113,8 @@ test('l’email com’è spedita: piede con chi scrive e link per non riceverne 
   const out = M.renderOutgoing(app, { lead, lang: 'en', subject: 'Hi\nthere', body: 'Hello <b>Anna</b>,\n\nSee https://example.com/a?x=1&y=2.\n\nBye' }, NOW);
   assert.equal(out.subject, 'Hi there', 'l’oggetto è una riga sola');
   const url = out.headers['List-Unsubscribe'].slice(1, -1);
-  assert.match(url, new RegExp(`^${app.cfg.baseUrl.replace(/[.]/g, '\\.')}/en/b2b/unsubscribe/[\\w-]+\\.[\\w-]+$`));
+  assert.match(url, new RegExp(`^${app.cfg.baseUrl.replace(/[.]/g, '\\.')}/en/b2b/unsubscribe/[\\w-]+\\.[\\w-]{12}$`));
+  assert.ok(url.length < app.cfg.baseUrl.length + 50, 'il link è corto');
   assert.equal(out.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
   assert.ok(out.text.includes(`\n--\nYou are receiving this message because your business address`));
   assert.ok(out.text.includes(url));
@@ -544,4 +546,36 @@ test('presentazione: chi non è un’agenzia riceve la variante del suo tipo, mo
 test('importazione: i tipi dell’elenco delle nicchie diventano tipi del sito', () => {
   const kinds = ['Ufficio diocesano pellegrinaggi', 'Ufficio diocesano turismo', 'Tour operator religioso', 'Università della terza età', 'Associazione terza età', 'Associazione culturale (Amici dei Musei)', 'Associazione culturale (Touring Club - Club di Territorio)', 'Associazione culturale (FAI)', 'Associazione CRAL', 'Associazione turismo sociale', 'Tour operator scolastico', 'Tour operator studenti (estero)', 'Tour operator cori e musica', 'Agenzia di viaggi', 'Tour operator'];
   assert.deepEqual(kinds.map((k) => L.cleanLead({ company: 'X', kind: k }, { lenient: true }).value.kind), ['religious', 'religious', 'religious', 'seniors', 'seniors', 'cultural', 'cultural', 'cultural', 'cultural', 'cultural', 'schools', 'schools', 'other', 'agency', 'operator']);
+});
+
+test('il link di disiscrizione è corto, non si può falsificare e i vecchi link lunghi funzionano ancora', (t) => {
+  const app = makeApp();
+  t.after(app.cleanup);
+  const lead = mk(app.db, {});
+  const token = M.unsubscribeToken(app.cfg, lead.id);
+  assert.ok(token.length <= 16, token);
+  assert.equal(M.leadOfToken(app.cfg, token), lead.id);
+  assert.equal(M.leadOfToken(app.cfg, `${(lead.id + 1).toString(36)}.${token.split('.')[1]}`), null, 'la firma vale per un solo contatto');
+  assert.equal(M.leadOfToken(app.cfg, `${lead.id.toString(36)}.AAAAAAAAAAAA`), null);
+  assert.equal(M.leadOfToken(app.cfg, 'x'), null);
+  const old = signToken(app.cfg.sessionSecret, { k: 'lead-out', id: lead.id, exp: Date.now() + 1e9 });
+  assert.equal(M.leadOfToken(app.cfg, old), lead.id, 'vecchio formato');
+});
+
+test('spostare un’email in coda: per prima, in fondo, a un giorno', (t) => {
+  const app = makeApp();
+  t.after(app.cleanup);
+  const mkq = (to) => M.queueEmail(app.db, { leadId: mk(app.db, { email: to }).id, to, template: 'custom', lang: 'it', subject: 'S', body: 'B' }, NOW);
+  const [a, b, c] = ['a@x.it', 'b@x.it', 'c@x.it'].map(mkq);
+  const order = () => M.queuedEmails(app.db).map((e) => e.to_email[0]).join('');
+  assert.equal(order(), 'abc');
+  assert.ok(M.moveEmail(app.db, c.id, 'first', NOW));
+  assert.equal(order(), 'cab');
+  assert.ok(M.moveEmail(app.db, c.id, 'last', NOW));
+  assert.equal(order(), 'abc');
+  assert.ok(M.moveEmail(app.db, a.id, '2099-01-05', NOW));
+  assert.equal(order(), 'bca');
+  assert.ok(M.queuedEmails(app.db).at(-1).send_after.startsWith('2099-01-05'));
+  M.cancelEmail(app.db, b.id);
+  assert.equal(M.moveEmail(app.db, b.id, 'first', NOW), false, 'un’email non più in coda non si sposta');
 });

@@ -3,7 +3,7 @@ import express from 'express';
 import { send } from '../http.js';
 import { normLang, LANGS } from '../langs.js';
 import { LeadError, getContact, getLead, recipients } from '../leads.js';
-import { EDITABLE_KEYS, TEMPLATE_KEYS, cancelEmail, composeEmail, estimateSendTimes, fillTemplate, queuedEmails, recentEmails, saveSendSettings, saveSender, saveTemplate, sendSettings, senderOf, sentOn, setPaused, templates, unknownVariables, variablesFor } from '../leadMail.js';
+import { EDITABLE_KEYS, TEMPLATE_KEYS, cancelEmail, composeEmail, moveEmail, estimateSendTimes, fillTemplate, queuedEmails, recentEmails, saveSendSettings, saveSender, saveTemplate, sendSettings, senderOf, sentOn, setPaused, templates, unknownVariables, variablesFor } from '../leadMail.js';
 import { isEmail } from '../util.js';
 import { localToInstant, nowRome, isDate } from '../time.js';
 import { cleanText } from '../util.js';
@@ -17,6 +17,7 @@ const FLASH = {
     : `${Number(q.n) === 1 ? '1 presentazione messa in coda' : `${q.n} presentazioni messe in coda`}${Number(q.skip) ? ` (${q.skip} ${Number(q.skip) === 1 ? 'saltata' : 'saltate'})` : ''}: ${Number(q.n) === 1 ? 'parte da sola' : 'partono da sole'}, poche al giorno.`),
   preview: 'Anteprima inviata al tuo indirizzo.',
   cancelled: 'Email annullata.',
+  moved: 'Email spostata: guarda l’orario stimato qui sotto.',
   paused: 'Invio automatico in pausa: le email restano in coda.',
   resumed: 'Invio automatico ripreso.',
   settings: 'Impostazioni salvate.',
@@ -65,7 +66,7 @@ export function adminLeadsMailRouter(app) {
   /** La pagina Email: coda, storico, mittente e impostazioni. `over` porta ciò che si stava scrivendo in un modulo rifiutato. */
   const mailView = (req, res, { error = '', settings = {}, status = 200 } = {}) =>
     send(res, mailPage(ctxOf(req), {
-      queue: queueWithTimes(), history: recentEmails(db, 100), settings: sendSettings(db), sentToday: sentOn(db, nowRome().date),
+      queue: queueWithTimes(), history: recentEmails(db, 100), settings: sendSettings(db), sentToday: sentOn(db, nowRome().date), today: nowRome().date,
       flash: error ? '' : flash(req), error,
     }), status);
   r.get('/leads/mail', (req, res) => mailView(req, res, { error: ERR[String(req.query.err ?? '')] ?? '' }));
@@ -94,6 +95,15 @@ export function adminLeadsMailRouter(app) {
     const out = await app.leads.testSender(to);
     if (!out.ok) return settingsView(req, res, { error: `La prova non è partita da ${out.from}. Il server di posta dice: ${out.error}`, status: 502 });
     res.redirect(303, '/admin/leads/templates?s=settings&ok=senderTest#mittente');
+  });
+  r.post('/leads/mail/:id/move', form, (req, res) => {
+    const to = String(req.body.to ?? '');
+    if (to === 'date') {
+      const date = String(req.body.date ?? '');
+      if (!isDate(date) || date < nowRome().date) return mailView(req, res, { error: ERR.date, status: 400 });
+      moveEmail(db, Number(req.params.id), date);
+    } else if (to === 'first' || to === 'last') moveEmail(db, Number(req.params.id), to);
+    res.redirect(303, '/admin/leads/mail?ok=moved');
   });
   r.post('/leads/mail/:id/cancel', form, (req, res) => {
     cancelEmail(db, Number(req.params.id));
