@@ -110,7 +110,7 @@ Il pannello contiene i dati dei clienti e le fatture: oltre alla password puoi c
 | **Invitare** un'agenzia sul sito, o **creare subito il suo profilo** B2B | **Commerciale › Contatti** › tocca il contatto › **Profilo B2B sul sito** ([come funziona](#dal-contatto-allarea-b2b)) |
 | Far vedere a un'agenzia, in videochiamata, **come funziona l'area agenzie** (prenotazioni e fatture di prova) | **Commerciale › Demo** ([come funziona](#la-demo-per-le-agenzie)) |
 | **Approvare** un'agenzia, dare **sconti, prezzi e cancellazione** dedicati | **Clienti › Partner** › tocca l'agenzia |
-| **Eliminare** un'agenzia creata per prova (solo se non ha prenotazioni, fatture o programmi; altrimenti mettila su *Sospesa*) | **Clienti › Partner** › tocca l'agenzia › in fondo, *Elimina questa agenzia* |
+| **Eliminare** un'agenzia creata per prova (solo se non ha prenotazioni attive o pagate, fatture o programmi accettati; opzioni rilasciate e annullate senza pagamento si cancellano con lei; altrimenti mettila su *Sospesa*) | **Clienti › Partner** › tocca l'agenzia › in fondo, *Elimina questa agenzia* |
 | **Invitare un'agenzia** che conosci con un collegamento personale (account già approvato) | **Clienti › Partner › Inviti** ([come funziona](#invitare-unagenzia)) |
 | Capire cosa succede quando il cliente di un'agenzia **accetta un preventivo online** | Ti arriva un'email; l'agenzia deve poi prenotare ([come funziona](#preventivi-online-delle-agenzie)) |
 | Far lavorare **più persone** di un'agenzia, ognuna con il suo accesso, o **togliere** l'accesso a una di loro | Il titolare: **Team** nella sua area; tu: **Clienti › Partner** › tocca l'agenzia › **Team** ([come funziona](#più-persone-per-agenzia-team)) |
