@@ -17,6 +17,9 @@ export const MAX_EXTRAS = 4;
 const arr = (v) => [].concat(v ?? []).map(String);
 const hoursNum = (v) => Number.parseFloat(String(v ?? '').trim().replace(',', '.'));
 
+/** Il numero del preventivo, generato dal gruppo del modulo (stabile finché lo rifai): PV-XXXXXX. */
+export const quoteNo = (series) => (/^[0-9a-f]{12}$/.test(String(series ?? '')) ? `PV-${String(series).slice(0, 6).toUpperCase()}` : '');
+
 /** Nelle note «{data}» diventa la data «Valido fino al»; senza data le righe che la usano si tolgono. */
 export function resolveNotes(text, validUntil) {
   if (!text.includes('{data}')) return text;
@@ -49,6 +52,7 @@ export function parseQuoteForm(body = {}, { nowMs = Date.now() } = {}) {
     validUntil: isDate(body.validUntil) ? body.validUntil : '',
     clientRef: cleanText(body.clientRef, 120),
     waiveAll: body.waiveAll === '1' || body.waiveAll === 'on',
+    notifyAgency: body.notifyAgency === '1',
     sendMail: body.sendMail === '1',
     publish: body.publish === '1' || body.publish === 'on',
     block: body.block === '1' || body.block === 'on',
@@ -152,6 +156,7 @@ export async function renderGuideQuotePdf(app, data, computed) {
   doc.y += 14;
 
   const meta = [[t('gq.issued'), fmtDate(data.today, lang, 'long')]];
+  if (quoteNo(data.blockSeries)) meta.unshift([t('gq.number'), quoteNo(data.blockSeries)]);
   if (data.pax) meta.push([t('s.guests'), String(data.pax)]);
   if (data.clientRef) meta.push([t('f.clientRef'), data.clientRef]);
   if (data.validUntil) meta.push([t('quote.valid'), fmtDate(data.validUntil, lang, 'long')]);

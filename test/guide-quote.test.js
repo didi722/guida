@@ -272,3 +272,46 @@ test('preventivo accettato: ogni servizio diventa una prenotazione confermata de
     s.close();
   }
 });
+
+test('preventivo: numero PV- nel PDF; più servizi accettati = un pacchetto PT-; avviso all’agenzia una volta sola e promemoria due giorni prima della scadenza', async () => {
+  const { addDays, nowRome } = await import('../server/time.js');
+  const { quoteNo } = await import('../server/guideQuote.js');
+  assert.equal(quoteNo('abcdef012345'), 'PV-ABCDEF');
+  const s = await start();
+  try {
+    const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', company: 'Top Tours Srl', contact_name: 'Cinzia' });
+    const valid = addDays(nowRome().date, 2);
+    const admin = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
+    const body = { ...BODY, validUntil: valid, agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], blockSeries: 'abcdef012345', publish: '1', action: 'calc' };
+    // senza la spunta dell'avviso non parte nulla, e senza avviso nemmeno il promemoria
+    await admin(body);
+    assert.equal(s.app.mail.sent.filter((m) => m.to === agency.email).length, 0);
+    assert.equal(await s.app.programs.sweepExpiring(), 0);
+    // con la spunta: una email sola, anche rifacendo il preventivo
+    assert.match(await (await admin({ ...body, notifyAgency: '1' })).text(), /Le ho mandato l’email/);
+    await admin({ ...body, notifyAgency: '1' });
+    assert.equal(s.app.mail.sent.filter((m) => m.to === agency.email && /proposta/i.test(m.subject)).length, 1);
+    // promemoria: scade tra due giorni → parte, una volta sola
+    assert.equal(await s.app.programs.sweepExpiring(), 1);
+    assert.equal(await s.app.programs.sweepExpiring(), 0);
+    assert.ok(s.app.mail.sent.some((m) => m.to === agency.email && /Promemoria/.test(m.subject)));
+    // accettato: un pacchetto con i tre servizi
+    const ok = await admin({ ...body, action: 'accept' });
+    assert.equal(ok.status, 200);
+    assert.match(await ok.text(), /creato il pacchetto/);
+    const groups = s.app.db.prepare('SELECT * FROM booking_groups').all();
+    assert.equal(groups.length, 1);
+    assert.match(groups[0].ref, /^PT-/);
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM bookings WHERE group_id = ?').get(groups[0].id).n, 3);
+    await admin({ ...body, action: 'accept' });
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM booking_groups').get().n, 1, 'niente doppioni');
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM bookings').get().n, 3);
+    // un servizio solo: prenotazione singola
+    const one = await admin({ ...body, blockSeries: 'fedcba987654', r_date: ['2027-07-03'], r_start: ['14:00'], r_service: ['assistant'], r_hours: ['2'], r_desc: ['x'], r_price: [''], x_desc: [''], x_price: [''], publish: '', action: 'accept' });
+    assert.equal(one.status, 200, (await one.text()).slice(0, 200));
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM booking_groups').get().n, 1);
+    assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM bookings').get().n, 4);
+  } finally {
+    s.close();
+  }
+});

@@ -1,13 +1,15 @@
 // L'agenzia ha accettato il preventivo della guida (al telefono, per email…): ogni servizio diventa una prenotazione dell'agenzia,
 // confermata, con il prezzo del preventivo e le condizioni di annullo di sempre (come «Registra una prenotazione di un'agenzia»).
 import { BookingError, createBooking } from './bookings.js';
+import { quoteNo } from './guideQuote.js';
+import { cleanText, newRef, newToken } from './util.js';
 import { isTime } from './time.js';
 import { readParty } from './party.js';
 import { formatMoney } from './util.js';
 import { setProgramStatus } from './programs.js';
 
 const SERVICE_IT = { guide: 'Guida', assistant: 'Assistente in loco', leader: 'Tour leader', meetgreet: 'Meet & greet' };
-const marker = (series, i) => `[Preventivo ${series} · servizio ${i + 1}]`;
+const marker = (series, i) => `[Preventivo ${quoteNo(series) || series} · servizio ${i + 1}]`;
 
 /**
  * @returns {{ ok: boolean, created: object[], already: number, errors: string[] }}
@@ -33,6 +35,14 @@ export function acceptQuoteAsBookings(app, { series, account, data, computed }) 
 
   const created = [];
   let already = 0;
+  // più servizi = un pacchetto dell'agenzia (un solo codice PT-…, fatturato tutto insieme); un servizio solo = una prenotazione
+  let groupId = null;
+  if (plan.length > 1) {
+    const gmark = `[Preventivo ${quoteNo(series) || series}]`;
+    const old = db.prepare('SELECT id FROM booking_groups WHERE account_id = ? AND notes LIKE ?').get(account.id, `%${gmark}%`);
+    groupId = old ? old.id : Number(db.prepare('INSERT INTO booking_groups(ref, token, account_id, client_ref, name, email, phone, notes, lang, currency, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(
+      newRef('PT'), newToken(), account.id, cleanText(data.clientRef, 120) || null, account.contact_name, account.email, account.phone ?? null, gmark, account.lang ?? 'it', app.cfg.policy.currency, new Date().toISOString()).lastInsertRowid);
+  }
   for (const { r, i, tour, party } of plan) {
     const mark = marker(series, i);
     if (db.prepare('SELECT 1 FROM bookings WHERE account_id = ? AND notes LIKE ?').get(account.id, `%${mark}%`)) { already++; continue; }
@@ -42,7 +52,7 @@ export function acceptQuoteAsBookings(app, { series, account, data, computed }) 
       created.push(createBooking(app, {
         tourSlug: tour.slug, date: r.date, time: r.start, party, hours: r.hoursNum, channel: 'b2b', account,
         name: account.contact_name, email: account.email, phone: account.phone, lang: account.lang, clientRef: data.clientRef, notes,
-        manual: { totalCents: price, paid: false },
+        groupId, manual: { totalCents: price, paid: false },
       }));
     } catch (e) {
       if (!(e instanceof BookingError)) throw e;
@@ -58,5 +68,6 @@ export function acceptQuoteAsBookings(app, { series, account, data, computed }) 
       db.prepare("UPDATE programs SET admin_notes = COALESCE(admin_notes || char(10), '') || ? WHERE id = ?").run('Preventivo accettato: i servizi sono diventati prenotazioni dell’agenzia.', p.id);
     }
   }
-  return { ok: !errors.length, created, already, errors };
+  const group = groupId ? db.prepare('SELECT * FROM booking_groups WHERE id = ?').get(groupId) : null;
+  return { ok: !errors.length, created, already, errors, group };
 }

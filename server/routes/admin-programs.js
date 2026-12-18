@@ -8,7 +8,7 @@ import { invoiceForSource } from '../invoices.js';
 import { send, sendPdf } from '../http.js';
 import { optionalPhone } from '../countries.js';
 import { renderProposalPdf } from '../pdf.js';
-import { sendBookingConfirmed } from '../emails.js';
+import { sendBookingConfirmed, sendProposalEmail } from '../emails.js';
 import { programDetailPage, programsAdminPage } from '../views/admin-programs.js';
 import { resolveNotes, computeQuote, defaultValidUntil, parseQuoteForm, quoteBlocks, renderGuideQuotePdf } from '../guideQuote.js';
 import { acceptQuoteAsBookings } from '../guideQuoteBookings.js';
@@ -129,7 +129,17 @@ export function adminProgramsRouter(app) {
       // «mostra all'agenzia»: il preventivo diventa una proposta di programma nella sua area (Da fare), da accettare o rifiutare
       if (values.publish) {
         const out = publishQuoteAsProgram(app, { series: values.blockSeries, account, data: values, computed });
-        published = { ref: out.program.ref, id: out.program.id, kept: out.kept, status: out.program.status, company: account.company };
+        published = { ref: out.program.ref, id: out.program.id, kept: out.kept, status: out.program.status, company: account.company, mailed: false, alreadyMailed: !!out.program.quote_mailed_at };
+        // «avvisa l'agenzia»: l'email con la proposta parte una volta sola (rifare il preventivo non la rimanda)
+        if (values.notifyAgency && !out.kept && !out.program.quote_mailed_at) {
+          try {
+            published.mailed = !!(await sendProposalEmail(app, out.program));
+          } catch (err) {
+            console.error('[preventivo] email all’agenzia non inviata:', err.message);
+          }
+          if (published.mailed) db.prepare('UPDATE programs SET quote_mailed_at = ? WHERE id = ?').run(new Date().toISOString(), out.program.id);
+          else published.mailFailed = true;
+        }
         if (values.block && !out.kept) blocked = { days: computed.rows.filter((x) => x.ok).length, over: out.conflicts, hold: true, until: values.validUntil };
       } else withdrawQuoteProgram(db, values.blockSeries);
       // «blocca nelle mie disponibilità»: le ore diventano impegni privati in agenda, che si liberano da soli alla data di validità.
