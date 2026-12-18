@@ -11,6 +11,7 @@ import { createLeadServices } from './leadServices.js';
 import path from 'node:path';
 import { createMailer } from './mail.js';
 import { createMedia } from './media.js';
+import { createSheetStore } from './tourSheets.js';
 import { createPackageServices } from './packageServices.js';
 import { createPeriods } from './periods.js';
 import { createPecMailer } from './pec.js';
@@ -47,6 +48,7 @@ export function createContext({ cfg, db, content, mail, payments, pec, fetchImpl
   };
   app.media = createMedia({ db, dir: path.join(cfg.dataDir, 'media') });
   app.siteImages = createSiteImages({ db, media: app.media });
+  app.sheets = createSheetStore({ db, media: app.media });
   app.mail = mail ?? createMailer(cfg);
   app.payments = payments ?? createPayments(cfg);
   app.payables = createPayables(app);

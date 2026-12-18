@@ -126,6 +126,21 @@ export function createDoc(app, { title, subject, lang, label, brand = null, head
   return doc;
 }
 
+/** Un documento senza intestazione né margini, di una misura a scelta (per esempio le schede tour in formato presentazione): font del sito e giapponese già pronti. */
+export function createBareDoc(app, { title, subject, lang, size }) {
+  const { site } = app.cfg;
+  const doc = new PDFDocument({
+    size,
+    margin: 0,
+    bufferPages: true,
+    lang: localeOf(lang),
+    info: { Title: fold(title), Author: fold(site.legalName || site.name), Subject: fold(subject ?? title), Creator: fold(site.name) },
+  });
+  for (const [name, buf] of Object.entries(loadFonts())) doc.registerFont(name, buf);
+  useJapaneseFont(doc);
+  return doc;
+}
+
 /** Il logo dell'agenzia in un riquadro bianco con gli angoli arrotondati; restituisce le misure del riquadro. */
 function drawLogoBox(doc, logo, x, y, { maxW, maxH, right = false }) {
   const k = Math.min(maxW / logo.width, maxH / logo.height, 1.5);

@@ -926,6 +926,18 @@ ALTER TABLE guide_quotes ADD COLUMN accepted_ref TEXT;
 ALTER TABLE guide_quotes ADD COLUMN accepted_at TEXT;
 `;
 
+const V53_TOUR_SHEETS = `
+-- Schede tour in PDF (formato presentazione): pagine con titolo, testi e immagini, scritte e salvate dal pannello (Commerciale › Schede PDF)
+CREATE TABLE tour_sheets (
+  id         INTEGER PRIMARY KEY,
+  title      TEXT NOT NULL,
+  lang       TEXT NOT NULL DEFAULT 'it',
+  data_json  TEXT NOT NULL,     -- { pages: [{ layout, title, subtitle, text, head1, text2, head2, images: [nome-del-file|null] }] }
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`;
+
 const V52_QUOTES_BACKFILL = `
 -- I preventivi preparati prima di «Preventivi creati» esistevano solo come proposta nell'area dell'agenzia (e, da quando i preventivi non stanno più
 -- tra i Programmi, non si vedevano più da nessuna parte): li si riporta in «Preventivi creati» con i dati e il calcolo di allora.
@@ -1060,6 +1072,8 @@ export const MIGRATIONS = [
   V51_QUOTE_RESULT,
   // v52 — i preventivi di prima di «Preventivi creati» ci tornano
   V52_QUOTES_BACKFILL,
+  // v53 — le schede tour in PDF
+  V53_TOUR_SHEETS,
 ];
 
 export function migrate(db) {
