@@ -29,5 +29,5 @@ ${messages.length
     ${m.attachments?.length ? html`<p class="small">Allegati: ${m.attachments.map((a, i) => html`<a href="/admin/mail/${m.id}/attachment/${i}">${a.filename} (${size(a)})</a> `)}</p>` : ''}
   </details>`)}</div>`
   : html`<p class="muted">Ancora nessuna email dall'ultimo avvio.</p>`}`;
-  return adminLayout(ctx, { title: 'Email', active: '/admin/mail', body });
+  return adminLayout(ctx, { title: 'Posta inviata', active: '/admin/mail', body });
 }

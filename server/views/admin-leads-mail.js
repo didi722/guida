@@ -1,4 +1,4 @@
-// Pannello › Commerciale › Email, Modelli e Importa: scrivere a un contatto, mettere in coda la presentazione per più agenzie, la coda e lo storico, i modelli, l'importazione di un elenco.
+// Pannello › Commerciale › Coda email, Modelli e Importa: scrivere a un contatto, mettere in coda la presentazione per più agenzie, la coda e lo storico, i modelli, l'importazione di un elenco.
 import { html, raw } from '../html.js';
 import { LANGS, LANG_META } from '../langs.js';
 import { IMPORT_COLUMNS, IMPORT_WARNING, MAX_IMPORT_ROWS } from '../leads.js';
@@ -144,7 +144,7 @@ ${history.length
     return html`<tr><td><span class="chip ${chip}">${label}</span></td><td><a href="/admin/leads/${e.lead_id}">${e.company}</a><br><small class="muted">${e.to_email}</small></td><td>${e.subject}<br><small class="muted">${TEMPLATE_LABEL[e.template] ?? e.template}${e.note ? ` · ${e.note}` : ''}</small></td><td>${when(e.sent_at ?? e.created_at)}</td></tr>`;
   })}</tbody></table></div>`
   : html`<p class="muted">Ancora nessuna email.</p>`}</section>`;
-  return adminLayout(ctx, { title: 'Email commerciali', active: '/admin/leads/mail', body, flash, error });
+  return adminLayout(ctx, { title: 'Coda email commerciali', active: '/admin/leads/mail', body, flash, error });
 }
 
 // ───────────── i modelli ─────────────

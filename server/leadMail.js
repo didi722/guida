@@ -1,4 +1,4 @@
-// Commerciale › Email: i modelli di presentazione (modificabili, in italiano, inglese, spagnolo e giapponese), come si compongono e si
+// Commerciale › Coda email: i modelli di presentazione (modificabili, in italiano, inglese, spagnolo e giapponese), come si compongono e si
 // firmano, il link per non riceverne altre e la coda d'invio. Funzioni su database e configurazione, senza rete: l'invio è in leadServices.js.
 import { signToken, verifyToken } from './auth.js';
 import { getSetting, setSetting } from './db.js';

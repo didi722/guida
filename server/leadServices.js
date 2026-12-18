@@ -82,7 +82,7 @@ export function createLeadServices(app) {
       }
       if (!ok) {
         const why = app.mail.lastError ? ` Il server di posta dice: ${app.mail.lastError}` : '';
-        if (!retry || row.attempts + 1 >= MAX_ATTEMPTS) db.prepare("UPDATE lead_emails SET status = 'failed', sent_at = NULL, note = ? WHERE id = ?").run(`L’email non è partita: controlla la posta in Aiuto › Email e il mittente in Commerciale › Email.${why}`.slice(0, 400), id);
+        if (!retry || row.attempts + 1 >= MAX_ATTEMPTS) db.prepare("UPDATE lead_emails SET status = 'failed', sent_at = NULL, note = ? WHERE id = ?").run(`L’email non è partita: controlla la posta in Aiuto › Posta inviata e il mittente in Commerciale › Coda email.${why}`.slice(0, 400), id);
         else db.prepare("UPDATE lead_emails SET status = 'queued', sent_at = NULL, send_after = ? WHERE id = ?").run(iso(nowMs + RETRY_MS), id);
         return { sent: false, failed: true };
       }

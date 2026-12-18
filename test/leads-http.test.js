@@ -843,7 +843,7 @@ test('ripristino: i contatti commerciali compaiono nel controllo prima di sostit
   }
 });
 
-test('Email › Da quale indirizzo partono: si vede da dove partono, si sceglie il mittente, la prova dice se il server lo accetta; il registro di Aiuto › Email mostra il mittente', async () => {
+test('Email › Da quale indirizzo partono: si vede da dove partono, si sceglie il mittente, la prova dice se il server lo accetta; il registro di Aiuto › Posta inviata mostra il mittente', async () => {
   const s = await start({ mail: { from: 'Davide Tomio <tours@example.it>', notifyTo: 'guida@example.com' } });
   try {
     const page = await text(await s.admin('/admin/leads/mail'));

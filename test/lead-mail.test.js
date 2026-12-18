@@ -1,4 +1,4 @@
-// Commerciale › Email: modelli, firma e link per non ricevere più email, coda con tetto giornaliero, sollecito condizionato, invito al sito e profilo B2B creato dalla guida.
+// Commerciale › Coda email: modelli, firma e link per non ricevere più email, coda con tetto giornaliero, sollecito condizionato, invito al sito e profilo B2B creato dalla guida.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { passwordFingerprint, verifyToken } from '../server/auth.js';
@@ -470,7 +470,7 @@ test('l’invio parte dal mittente scelto, con le risposte dove vuoi e la copia 
   app.mail.send = async () => { app.mail.lastError = '553 5.7.1 Sender address rejected: not owned by user'; return false; };
   const bad = await app.leads.write({ leadId: other.id, to: 'altra@x.it', template: 'custom', lang: 'it', subject: 'Ciao', body: 'Testo', mode: 'now' }, NOW);
   assert.deepEqual([bad.sent, bad.row.status], [false, 'failed']);
-  assert.match(bad.row.note, /^L’email non è partita: controlla la posta in Aiuto › Email e il mittente in Commerciale › Email\. Il server di posta dice: 553 5\.7\.1 Sender address rejected/);
+  assert.match(bad.row.note, /^L’email non è partita: controlla la posta in Aiuto › Posta inviata e il mittente in Commerciale › Coda email\. Il server di posta dice: 553 5\.7\.1 Sender address rejected/);
   assert.equal(L.getLead(db, other.id).status, 'new');
 });
 
