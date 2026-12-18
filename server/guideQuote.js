@@ -1,5 +1,6 @@
 // Preventivo della guida per un'agenzia (richiesta arrivata per email): servizi a ore con il calcolo dal listino (festivo, notturno, auricolari)
 // e il PDF con il dettaglio dei costi, da allegare alla risposta. Senza database: si compila, si controlla e si scarica.
+import { quoteNo } from './quoteNo.js';
 import { partnerTerms, SERVICES, MAX_HOURS, HOUR_STEP } from './rates.js';
 import { PAGE, CW, COLORS, createDoc, ensure, finishDoc, fold, keyValueRows } from './pdf.js';
 import { makeT } from './i18n.js';
@@ -17,8 +18,8 @@ export const MAX_EXTRAS = 4;
 const arr = (v) => [].concat(v ?? []).map(String);
 const hoursNum = (v) => Number.parseFloat(String(v ?? '').trim().replace(',', '.'));
 
-/** Il numero del preventivo, generato dal gruppo del modulo (stabile finché lo rifai): PV-XXXXXX. */
-export const quoteNo = (series) => (/^[0-9a-f]{12}$/.test(String(series ?? '')) ? `PV-${String(series).slice(0, 6).toUpperCase()}` : '');
+/** Il numero del preventivo (PV-XXXXXX) e il codice di un programma: vedi quoteNo.js. */
+export { quoteNo, programNo } from './quoteNo.js';
 
 /** Nelle note «{data}» diventa la data «Valido fino al»; senza data le righe che la usano si tolgono. */
 export function resolveNotes(text, validUntil) {

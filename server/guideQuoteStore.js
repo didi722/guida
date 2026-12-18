@@ -6,7 +6,8 @@ import { quoteBlocks, quoteNo } from './guideQuote.js';
 const iso = (ms) => new Date(ms).toISOString();
 
 export const gqBySeries = (db, series) => db.prepare('SELECT * FROM guide_quotes WHERE series = ?').get(String(series)) ?? null;
-export const gqList = (db) => db.prepare('SELECT q.*, a.company FROM guide_quotes q LEFT JOIN accounts a ON a.id = q.account_id ORDER BY q.id DESC LIMIT 200').all();
+export const gqList = (db) => db.prepare('SELECT q.*, a.company, (SELECT status FROM programs p WHERE p.quote_series = q.series) AS pstatus FROM guide_quotes q LEFT JOIN accounts a ON a.id = q.account_id ORDER BY q.id DESC LIMIT 200').all();
+export const gqProgram = (db, series) => db.prepare('SELECT * FROM programs WHERE quote_series = ?').get(String(series)) ?? null;
 export const gqData = (q) => JSON.parse(q.data_json);
 export const gqComputed = (q) => JSON.parse(q.computed_json);
 export const gqNumber = (q) => quoteNo(q.series);
@@ -57,4 +58,33 @@ export function gqSetAgenda(db, q, on, deps) {
   gqClearBlocks(db, q.series);
   db.prepare('UPDATE guide_quotes SET show_in_agenda = 0 WHERE id = ?').run(q.id);
   return { days: 0, over: 0 };
+}
+
+/** Il preventivo non serve più (rifiutato dall'agenzia): le ore bloccate tornano libere. */
+export function gqRelease(db, series) {
+  gqClearBlocks(db, series);
+  db.prepare('UPDATE guide_quotes SET show_in_agenda = 0 WHERE series = ?').run(series);
+}
+
+/**
+ * A che punto è un preventivo con l'agenzia: solo PDF (non è nella sua area), inviato (aspetta una risposta), scaduto, rifiutato, accettato (sono prenotazioni).
+ * `program`: la proposta nell'area dell'agenzia, o solo `{ status }` (basta per l'elenco).
+ */
+export function gqState(q, program, today = nowRome().date) {
+  if (q.accepted_ref) return { key: 'accepted', label: 'Accettato', chip: 'chip-ok' };
+  if (!program) return { key: 'pdf', label: 'Solo PDF', chip: '' };
+  if (program.status === 'declined') return { key: 'declined', label: 'Rifiutato dall’agenzia', chip: 'chip-err' };
+  if (program.status === 'quoted') return gqExpired(q, today) ? { key: 'expired', label: 'Scaduto', chip: 'chip-err' } : { key: 'sent', label: 'Inviato · in attesa', chip: 'chip-accent' };
+  if (['accepted', 'confirmed'].includes(program.status)) return { key: 'accepted', label: 'Accettato', chip: 'chip-ok' };
+  return { key: 'withdrawn', label: 'Non più nella sua area', chip: '' };
+}
+
+/** Dove sono finite le prenotazioni di un preventivo accettato (per il link nel pannello): pacchetto o prenotazione. */
+export function gqResult(db, q) {
+  const ref = q.accepted_ref;
+  if (!ref) return null;
+  const b = ref.startsWith('PT-')
+    ? db.prepare('SELECT b.id FROM bookings b JOIN booking_groups g ON g.id = b.group_id WHERE g.ref = ? ORDER BY b.date, b.start_time LIMIT 1').get(ref)
+    : db.prepare('SELECT id FROM bookings WHERE ref = ?').get(ref);
+  return { ref, package: ref.startsWith('PT-'), href: b ? `/admin/bookings/${b.id}` : null };
 }

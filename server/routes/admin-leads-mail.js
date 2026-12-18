@@ -1,4 +1,4 @@
-// Commerciale › Email: scrivere a un contatto, la coda con lo storico, i modelli. (Il resto del Commerciale è in admin-leads.js.)
+// Commerciale › Coda email: scrivere a un contatto, la coda con lo storico, i modelli. (Il resto del Commerciale è in admin-leads.js.)
 import express from 'express';
 import { send } from '../http.js';
 import { normLang, LANGS } from '../langs.js';
@@ -34,10 +34,10 @@ const ERR = {
   duplicate: 'C’è già una email così in coda per questo contatto: annullala prima, oppure scrivine una a mano.',
   notfound: 'Contatto non trovato.',
   date: 'Scegli un giorno nel futuro.',
-  failed: 'L’email non è partita: controlla la posta in Aiuto › Email.',
+  failed: 'L’email non è partita: controlla la posta in Aiuto › Posta inviata.',
   nomail: 'Non ho un indirizzo a cui scrivere (o il contatto non vuole email).',
   nonotify: 'Manca l’indirizzo che riceve le notifiche (Sito › Impostazioni › Attività e contatti): non so a chi mandare la prova.',
-  previewFailed: 'La prova non è partita: controlla la posta in Aiuto › Email.',
+  previewFailed: 'La prova non è partita: controlla la posta in Aiuto › Posta inviata.',
   limit: 'Valori non validi.',
   template: 'Modello sconosciuto.',
 };

@@ -918,6 +918,14 @@ CREATE TABLE guide_quotes (
 );
 `;
 
+const V51_QUOTE_RESULT = `
+-- Un preventivo accettato (dall'agenzia online o da te al telefono) diventa prenotazioni: ci si ricorda quale (PT-… se è un pacchetto, altrimenti la prenotazione),
+-- così l'agenzia e la guida possono tornarci dal preventivo.
+ALTER TABLE programs ADD COLUMN quote_result_ref TEXT;
+ALTER TABLE guide_quotes ADD COLUMN accepted_ref TEXT;
+ALTER TABLE guide_quotes ADD COLUMN accepted_at TEXT;
+`;
+
 const V39_INVOICE_BATCHES = `
 -- «Paga tutto lo scaduto»: un solo pagamento con carta per più fatture dell'agenzia. Ogni riga ricorda quanto si chiedeva per fattura,
 -- così, se nel frattempo una è stata saldata in un altro modo, la sua quota si rimborsa.
@@ -1035,6 +1043,8 @@ export const MIGRATIONS = [
   V49_QUOTE_NOTICE,
   // v50 — preventivi creati dalla guida, da riaprire
   V50_GUIDE_QUOTES,
+  // v51 — a quale prenotazione / pacchetto ha portato un preventivo accettato
+  V51_QUOTE_RESULT,
 ];
 
 export function migrate(db) {

@@ -5,6 +5,8 @@ import { cleanText, safeEqual } from '../util.js';
 import { optionalPhone } from '../countries.js';
 import { send, sendPdf, tooMany } from '../http.js';
 import { renderGiftCardPdf, renderProposalPdf } from '../pdf.js';
+import { programNo, renderGuideQuotePdf } from '../guideQuote.js';
+import { gqRelease } from '../guideQuoteStore.js';
 import { giftPage, giftStatusPage } from '../views/gift.js';
 import { addDays, nowRome } from '../time.js';
 import { getBookingByRef } from '../bookings.js';
@@ -129,7 +131,7 @@ export function featuresRouter(app) {
     if (req.query.paid && p.deposit_status === 'pending') p = (await app.payables.sync(p.ref)) ?? p;
     const { t } = res.locals.ctx;
     const flashKey = String(req.query.flash ?? '');
-    const flash = flashKey === 'received' ? t('pg.received.text') : ['accepted', 'declined', 'message'].includes(flashKey) ? t(`pg.flash.${flashKey}`) : '';
+    const flash = flashKey === 'received' ? t('pg.received.text') : flashKey === 'accepted' && p.quote_series ? t('pg.q.flash.accepted') : ['accepted', 'declined', 'message'].includes(flashKey) ? t(`pg.flash.${flashKey}`) : '';
     const error = ['expired', 'conflict', 'error'].includes(flashKey) ? t(`pg.flash.${flashKey}`) : '';
     send(res, programStatusPage(res.locals.ctx, p, { flash, error }));
   });
@@ -137,6 +139,11 @@ export function featuresRouter(app) {
   r.get('/programs/:ref/proposal.pdf', async (req, res, next) => {
     const p = loadProgram(req);
     if (!p || !p.proposal_sent_at) return next();
+    // la proposta nata da un preventivo: il PDF è il preventivo della guida (lo stesso che le è stato mandato)
+    if (p.quote_json) {
+      const { data, computed } = JSON.parse(p.quote_json);
+      return sendPdf(res, await renderGuideQuotePdf(app, data, computed), `preventivo-${programNo(p)}.pdf`);
+    }
     sendPdf(res, await renderProposalPdf(app, p, req.lang), `proposta-${p.ref}.pdf`);
   });
 
@@ -145,13 +152,16 @@ export function featuresRouter(app) {
     if (!p) return next();
     const result = await app.programs.accept(p.id, req.lang);
     if (result.redirect) return res.redirect(303, result.redirect);
-    const flash = { accepted: 'accepted', confirmed: 'accepted', expired: 'expired', conflict: 'conflict', state: 'error' }[result.outcome];
+    const flash = { accepted: 'accepted', confirmed: 'accepted', booked: 'accepted', expired: 'expired', conflict: 'conflict', state: 'error', error: 'error' }[result.outcome];
     res.redirect(303, pgBack(req, p, flash));
   });
   r.post('/programs/:ref/decline', form, async (req, res, next) => {
     const p = loadProgram(req);
     if (!p) return next();
-    if (declineProgram(db, p.id, null)) await notifyGuideProgram(app, getProgramByRef(db, p.ref), 'declined');
+    if (declineProgram(db, p.id, null)) {
+      if (p.quote_series) gqRelease(db, p.quote_series); // preventivo rifiutato: le ore che bloccava tornano libere
+      await notifyGuideProgram(app, getProgramByRef(db, p.ref), 'declined');
+    }
     res.redirect(303, pgBack(req, p, 'declined'));
   });
   r.post('/programs/:ref/message', form, async (req, res, next) => {

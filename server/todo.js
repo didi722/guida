@@ -49,7 +49,7 @@ export function todoList(app, nowMs = Date.now()) {
   const toClose = plannedAppointments(db, { before: today });
   if (toClose.length) sales.push({ tone: 'warn', text: `${plural(toClose.length, 'appuntamento commerciale passato da chiudere', 'appuntamenti commerciali passati da chiudere')}`, meta: `${toClose.slice(0, 3).map((a) => a.company).join(', ')}${toClose.length > 3 ? '…' : ''}: com’è andata? Scrivilo e fissa il seguito`, href: '/admin/leads/today#appuntamenti' });
   const failedMail = db.prepare("SELECT COUNT(*) AS n FROM lead_emails WHERE status = 'failed' AND created_at > ?").get(new Date(nowMs - 7 * 24 * HOUR).toISOString()).n;
-  if (failedMail) sales.push({ tone: 'warn', text: `${plural(failedMail, 'email commerciale non partita', 'email commerciali non partite')}`, meta: 'controlla la posta in uscita (Aiuto › Email) e riprova', href: '/admin/leads/mail' });
+  if (failedMail) sales.push({ tone: 'warn', text: `${plural(failedMail, 'email commerciale non partita', 'email commerciali non partite')}`, meta: 'controlla la posta in uscita (Aiuto › Posta inviata) e riprova', href: '/admin/leads/mail' });
   section('sales', 'Commerciale', sales);
 
   // ── soldi e fatture ──

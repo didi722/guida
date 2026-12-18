@@ -6,6 +6,7 @@ import { addDays, isDate, isTime, nowRome, toMin } from './time.js';
 import { cleanText, isEmail, newRef, newToken } from './util.js';
 import { normLang, pick } from './langs.js';
 import { onlinePaymentsOpen } from './opening.js';
+import { acceptQuoteOnline } from './guideQuoteBookings.js';
 
 export const INTERESTS = ['art', 'history', 'religions', 'food', 'lagoon', 'photography', 'architecture', 'family'];
 export const GROUP_TYPES = ['family', 'friends', 'school', 'corporate', 'agency', 'other'];
@@ -242,6 +243,9 @@ export function createProgramServices(app) {
      * Se c'è un acconto prepara il pagamento. @returns {{outcome, program, redirect?, conflicts?}}
      */
     async accept(id, lang, nowMs = Date.now(), { override = false, checkout = true } = {}) {
+      // la proposta nata da un preventivo della guida non diventa un programma confermato: diventa le prenotazioni dell'agenzia (annullo di sempre)
+      const cur = getProgram(db, id);
+      if (cur?.quote_json && cur.account_id) return acceptQuoteOnline(app, id, { override }, nowMs);
       const res = acceptProgram(app, id, { override }, nowMs);
       if (res.outcome === 'confirmed') {
         await sendProgramConfirmed(app, res.program);

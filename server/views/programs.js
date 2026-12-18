@@ -5,6 +5,17 @@ import { formatMoney } from '../util.js';
 import { page } from './layout.js';
 import { phoneField } from './fields.js';
 import { areaOf, breadcrumbs, homeCrumb, whoOf } from './components.js';
+import { programNo } from '../quoteNo.js';
+
+/** Dove sono finite le prenotazioni di un preventivo accettato: il pacchetto PT-… o la prenotazione, col link con cui l'agenzia (anche senza accedere) le apre. */
+function quoteResult(db, p, lang) {
+  const ref = p.quote_result_ref;
+  if (!ref) return null;
+  const g = ref.startsWith('PT-') ? db.prepare('SELECT ref, token FROM booking_groups WHERE ref = ?').get(ref) : null;
+  if (g) return { ref: g.ref, package: true, href: `/${lang}/packages/${g.ref}?t=${g.token}` };
+  const b = db.prepare('SELECT ref, token FROM bookings WHERE ref = ?').get(ref);
+  return b ? { ref: b.ref, package: false, href: `/${lang}/booking/${b.ref}?t=${b.token}` } : null;
+}
 
 export function programsPage(ctx, { values = {}, error = '' } = {}) {
   const { t, lang, acct } = ctx;
@@ -71,10 +82,16 @@ export function programStatusPage(ctx, p, { flash = '', error = '' } = {}) {
   const base = `/${lang}/programs/${p.ref}`;
   const days = programDays(db, p.id);
   const expired = p.status === 'quoted' && proposalExpired(p);
-  const tone = { new: 'wait', quoted: 'ok', accepted: 'wait', confirmed: 'ok', declined: 'err', closed: 'err' }[p.status];
+  // la proposta nata da un preventivo della guida si chiama sempre «preventivo» (PV-…) e, accettata, diventa prenotazioni
+  const quote = !!p.quote_series && ['quoted', 'declined', 'closed'].includes(p.status);
+  const booked = quote && p.status === 'closed' && !!p.quote_result_ref;
+  const state = booked ? 'booked' : p.status;
+  const st = (suffix = '') => t(`${quote ? 'pg.q.status' : 'pg.status'}.${state}${suffix}`);
+  const tone = { new: 'wait', quoted: 'ok', accepted: 'wait', confirmed: 'ok', booked: 'ok', declined: 'err', closed: 'err' }[state];
   const interests = p.interests ? JSON.parse(p.interests) : [];
   const online = app.payments.live || app.payments.demo;
-  const showProposal = ['quoted', 'accepted', 'confirmed'].includes(p.status) && days.length;
+  const showProposal = (['quoted', 'accepted', 'confirmed'].includes(p.status) || booked) && days.length;
+  const result = booked ? quoteResult(db, p, lang) : null;
   const balance = (p.total_cents ?? 0) - p.deposit_cents;
 
   const body = html`
@@ -82,38 +99,44 @@ export function programStatusPage(ctx, p, { flash = '', error = '' } = {}) {
   ${ctx.acct?.status === 'approved' && p.account_id === ctx.acct.id ? html`<p class="back-link"><a href="/${lang}/b2b/programs">← ${t('pg.agency.back')}</a></p>` : ''}
   ${flash ? html`<div class="notice notice-ok" role="status">${flash}</div>` : ''}
   ${error ? html`<div class="notice notice-err" role="alert">${error}</div>` : ''}
-  <div class="status status-${tone}"><span class="status-dot" aria-hidden="true"></span><div><h1>${t(`pg.status.${p.status}`)}</h1><p class="lead">${t(`pg.status.${p.status}.text`)}</p></div></div>
+  <div class="status status-${tone}"><span class="status-dot" aria-hidden="true"></span><div><h1>${st()}</h1><p class="lead">${st('.text')}</p></div></div>
 </div></section>
 <section class="section tight"><div class="wrap narrow">
   <div class="card pad">
-    <p class="ref-line"><span class="muted">${t('pg.ref')}</span> <strong class="ref">${p.ref}</strong></p>
-    <h2>${t('pg.request')}</h2>
+    <p class="ref-line"><span class="muted">${quote ? t('pg.q.ref') : t('pg.ref')}</span> <strong class="ref">${programNo(p)}</strong></p>
+    ${quote
+      ? html`<dl class="summary-list">
+      ${p.client_ref ? html`<div><dt>${t('f.clientRef')}</dt><dd>${p.client_ref}</dd></div>` : ''}
+      <div><dt>${t('s.guests')}</dt><dd>${p.participants}</dd></div>
+    </dl>
+    ${result ? html`<p class="btn-row"><a class="btn btn-gold" href="${result.href}">${result.package ? t('pg.q.openPackage') : t('pg.q.openBooking')} · ${result.ref}</a></p>` : ''}`
+      : html`<h2>${t('pg.request')}</h2>
     <dl class="summary-list">
       <div><dt>${t('pg.dates')}</dt><dd>${p.date_from ? `${fmtDate(p.date_from, lang, 'short')}${p.date_to ? ' → ' + fmtDate(p.date_to, lang, 'short') : ''}` : t('pg.datesTbd')}${p.flexible_dates ? ` (${t('pg.datesFlexible')})` : ''}</dd></div>
       <div><dt>${t('s.guests')}</dt><dd>${p.participants}${p.group_type ? ` · ${t(`pg.group.${p.group_type}`)}` : ''}</dd></div>
       ${interests.length ? html`<div><dt>${t('pg.f.interests')}</dt><dd>${interests.map((k) => t(`pg.int.${k}`)).join(', ')}</dd></div>` : ''}
       ${p.message ? html`<div><dt>${t('pg.f.message')}</dt><dd>${p.message}</dd></div>` : ''}
-    </dl>
+    </dl>`}
   </div>
 
   ${showProposal
     ? html`<div class="card pad spaced-card">
-    <h2>${p.proposal_title ?? t('pg.proposal')}</h2>
+    <h2>${p.proposal_title ?? (quote ? t('pg.q.proposal') : t('pg.proposal'))}</h2>
     ${p.proposal_intro ? html`<p>${p.proposal_intro}</p>` : ''}
-    <h3>${t('pg.days')}</h3>
-    <div class="itinerary">${days.map((d) => html`<div class="itin-day"><div class="itin-when"><strong>${fmtDate(d.date, lang, 'weekday')}</strong><small>${d.start_time}–${d.end_time}</small></div><div class="itin-what"><strong>${d.title}</strong>${d.description ? html`<p>${d.description}</p>` : ''}</div><div class="itin-price">${d.price_cents ? formatMoney(d.price_cents, lang, p.currency) : ''}</div></div>`)}</div>
+    <h3>${t(quote ? 'pg.q.days' : 'pg.days')}</h3>
+    <div class="itinerary">${days.map((d) => html`<div class="itin-day"><div class="itin-when"><strong>${fmtDate(d.date, lang, 'weekday')}</strong><small>${d.start_time}–${d.end_time}</small></div><div class="itin-what"><strong>${d.title}</strong>${d.description ? html`<p class="pre">${d.description}</p>` : ''}</div><div class="itin-price">${d.price_cents ? formatMoney(d.price_cents, lang, p.currency) : ''}</div></div>`)}</div>
     <dl class="summary-list">
       <div class="summary-total"><dt>${t('pg.total')}</dt><dd>${formatMoney(p.total_cents, lang, p.currency)}</dd></div>
       ${p.deposit_cents ? html`<div><dt>${t('pg.deposit', { percent: p.deposit_percent })}</dt><dd>${formatMoney(p.deposit_cents, lang, p.currency)}${p.deposit_status === 'paid' ? html` <span class="chip chip-ok">${t('pg.depositPaid')}</span>` : ''}</dd></div><div><dt>${t('pg.balance')}</dt><dd>${formatMoney(balance, lang, p.currency)}</dd></div>` : ''}
     </dl>
     ${p.proposal_notes ? html`<div class="info-box"><h3>${t('pg.notes')}</h3><p class="pre">${p.proposal_notes}</p></div>` : ''}
-    ${p.status === 'quoted' ? html`<p class="${expired ? 'field-error' : 'muted'}">${expired ? t('pg.expired') : t('pg.validUntil', { date: fmtDate(p.valid_until, lang, 'date') })}</p>` : ''}
-    <p class="btn-row"><a class="btn btn-outline btn-sm" href="${base}/proposal.pdf${q}">${t('pg.download')}</a></p>
+    ${p.status === 'quoted' ? html`<p class="${expired ? 'field-error' : 'muted'}">${expired ? t(quote ? 'pg.q.expired' : 'pg.expired') : t(quote ? 'pg.q.validUntil' : 'pg.validUntil', { date: fmtDate(p.valid_until, lang, 'date') })}</p>` : ''}
+    <p class="btn-row"><a class="btn btn-outline btn-sm" href="${base}/proposal.pdf${q}">${t(quote ? 'pg.q.download' : 'pg.download')}</a></p>
 
     ${p.status === 'quoted' && !expired
       ? html`<div class="btn-row">
-      <form method="post" action="${base}/accept" data-confirm="${t('pg.acceptConfirm')}"><input type="hidden" name="t" value="${p.token}"><button class="btn btn-gold btn-lg" type="submit">${t('pg.accept')}</button></form>
-      <form method="post" action="${base}/decline" data-confirm="${t('pg.declineConfirm')}"><input type="hidden" name="t" value="${p.token}"><button class="btn btn-link-danger" type="submit">${t('pg.decline')}</button></form>
+      <form method="post" action="${base}/accept" data-confirm="${t(quote ? 'pg.q.acceptConfirm' : 'pg.acceptConfirm')}"><input type="hidden" name="t" value="${p.token}"><button class="btn btn-gold btn-lg" type="submit">${t(quote ? 'pg.q.accept' : 'pg.accept')}</button></form>
+      <form method="post" action="${base}/decline" data-confirm="${t(quote ? 'pg.q.declineConfirm' : 'pg.declineConfirm')}"><input type="hidden" name="t" value="${p.token}"><button class="btn btn-link-danger" type="submit">${t('pg.decline')}</button></form>
     </div>`
       : ''}
     ${p.status === 'accepted' && p.deposit_status === 'pending'
@@ -125,12 +148,12 @@ export function programStatusPage(ctx, p, { flash = '', error = '' } = {}) {
     : ''}
 
   ${['new', 'quoted'].includes(p.status)
-    ? html`<div class="card pad spaced-card"><h2>${t('pg.changes')}</h2><p class="muted">${t('pg.changesHint')}</p>
+    ? html`<div class="card pad spaced-card"><h2>${t('pg.changes')}</h2><p class="muted">${t(quote ? 'pg.q.changesHint' : 'pg.changesHint')}</p>
     <form method="post" action="${base}/message" class="form"><input type="hidden" name="t" value="${p.token}"><label class="field"><textarea name="message" rows="3" maxlength="2000" required></textarea></label><button class="btn btn-outline" type="submit">${t('pg.sendMessage')}</button></form></div>`
     : ''}
 </div></section>`;
   const mine = ctx.acct?.status === 'approved' && p.account_id === ctx.acct.id; // l'agenzia che l'ha chiesto la vede nella sua area
-  return page(ctx, { title: `${t('pg.ref')} ${p.ref}`, path: `/${lang}/programs/${p.ref}`, body, noindex: true, activeNav: mine ? 'b2b-account' : 'programs', ...(mine ? { area: 'partner' } : {}) });
+  return page(ctx, { title: `${quote ? t('pg.q.title') : t('pg.ref')} ${programNo(p)}`, path: `/${lang}/programs/${p.ref}`, body, noindex: true, activeNav: mine ? 'b2b-account' : 'programs', ...(mine ? { area: 'partner' } : {}) });
 }
 
 /** «Programmi di più giorni» nell'area dell'agenzia: le sue richieste con lo stato (e le proposte pronte) e il pulsante per chiederne un'altra. */
@@ -140,8 +163,8 @@ export function agencyProgramsPage(ctx, { programs }) {
   const chip = (p) => ({ new: 'chip-warn', quoted: 'chip-ok', accepted: 'chip-warn', confirmed: 'chip-ok', declined: 'chip-err', closed: 'chip-err' }[p.status] ?? '');
   const body = html`
 <section class="page-head"><div class="wrap">
-  ${breadcrumbs(ctx, [homeCrumb(ctx), [t('pg.title')]])}
-  <div class="account-head"><div><h1>${t('pg.title')}</h1><p class="lead">${t('pg.agency.lead')}</p></div>
+  ${breadcrumbs(ctx, [homeCrumb(ctx), [t('pg.agency.listTitle')]])}
+  <div class="account-head"><div><h1>${t('pg.agency.listTitle')}</h1><p class="lead">${t('pg.agency.lead')}</p></div>
     <div class="btn-row"><a class="btn btn-gold" href="${u('/programs')}">${t('pg.agency.new')}</a></div></div>
 </div></section>
 <section class="section tight"><div class="wrap">
@@ -149,17 +172,20 @@ export function agencyProgramsPage(ctx, { programs }) {
     ? html`<div class="table-wrap card"><table class="table table-stack partner-table"><thead><tr><th>${t('pg.ref')}</th><th>${t('pg.dates')}</th><th class="num">${t('s.guests')}</th><th>${t('b2b.state')}</th><th class="num">${t('s.total')}</th><th><span class="sr-only">${t('partner.col.actions')}</span></th></tr></thead><tbody>
       ${programs.map((p) => {
         const expired = p.status === 'quoted' && !!p.valid_until && p.valid_until < today;
+        const quote = !!p.quote_series; // nato da un preventivo della guida: PV-…, stato «preventivo»
+        const state = quote && p.status === 'closed' && p.quote_result_ref ? 'booked' : p.status;
+        const stLabel = t(`${quote && ['quoted', 'booked', 'declined', 'closed'].includes(state) ? 'pg.q.status' : 'pg.status'}.${state}`);
         return html`<tr>
-        <td data-label="${t('pg.ref')}"><a class="pb-title" href="/${lang}/programs/${p.ref}?t=${p.token}">${p.client_ref || p.ref}</a><small class="muted">${p.client_ref ? `${p.ref} · ` : ''}${fmtDate(nowRome(Date.parse(p.created_at)).date, lang, 'short')}</small></td>
+        <td data-label="${t('pg.ref')}"><a class="pb-title" href="/${lang}/programs/${p.ref}?t=${p.token}">${p.client_ref || programNo(p)}</a><small class="muted">${quote ? html`<span class="chip">${t('pg.q.title')}</span> ` : ''}${p.client_ref ? `${programNo(p)} · ` : ''}${fmtDate(nowRome(Date.parse(p.created_at)).date, lang, 'short')}</small></td>
         <td data-label="${t('pg.dates')}">${p.date_from ? `${fmtDate(p.date_from, lang, 'short')}${p.date_to ? ' → ' + fmtDate(p.date_to, lang, 'short') : ''}` : t('pg.datesTbd')}</td>
         <td class="num" data-label="${t('s.guests')}">${p.participants}</td>
-        <td data-label="${t('b2b.state')}"><span class="chip ${chip(p)}">${t(`pg.status.${p.status}`)}</span>${expired ? html`<small class="field-error">${t('pg.expired')}</small>` : p.status === 'quoted' && p.valid_until ? html`<small class="muted">${t('pg.validUntil', { date: fmtDate(p.valid_until, lang, 'date') })}</small>` : ''}</td>
+        <td data-label="${t('b2b.state')}"><span class="chip ${state === 'booked' ? 'chip-ok' : chip(p)}">${stLabel}</span>${expired ? html`<small class="field-error">${t(quote ? 'pg.q.expired' : 'pg.expired')}</small>` : p.status === 'quoted' && p.valid_until ? html`<small class="muted">${t(quote ? 'pg.q.validUntil' : 'pg.validUntil', { date: fmtDate(p.valid_until, lang, 'date') })}</small>` : ''}</td>
         <td class="num" data-label="${t('s.total')}">${p.total_cents != null ? formatMoney(p.total_cents, lang, p.currency) : '—'}</td>
-        <td class="pb-actions"><div class="pb-actions-in"><a class="btn ${p.status === 'quoted' && !expired ? 'btn-gold' : 'btn-outline'} btn-sm" href="/${lang}/programs/${p.ref}?t=${p.token}">${p.status === 'quoted' && !expired ? t('home.todo.programCta') : t('partner.act.open')}</a></div></td></tr>`;
+        <td class="pb-actions"><div class="pb-actions-in"><a class="btn ${p.status === 'quoted' && !expired ? 'btn-gold' : 'btn-outline'} btn-sm" href="/${lang}/programs/${p.ref}?t=${p.token}">${p.status === 'quoted' && !expired ? t(quote ? 'home.todo.quoteCta' : 'home.todo.programCta') : t('partner.act.open')}</a></div></td></tr>`;
       })}
     </tbody></table></div>`
     : html`<div class="card pad center empty-state"><p>${t('pg.agency.empty')}</p><p class="btn-row center"><a class="btn btn-gold" href="${u('/programs')}">${t('pg.agency.new')}</a></p></div>`}
 </div></section>`;
-  return page(ctx, { title: t('pg.title'), path: `/${lang}/b2b/programs`, body, noindex: true, activeNav: 'b2b-account', area: 'partner' });
+  return page(ctx, { title: t('pg.agency.listTitle'), path: `/${lang}/b2b/programs`, body, noindex: true, activeNav: 'b2b-account', area: 'partner' });
 }
 

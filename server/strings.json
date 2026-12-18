@@ -10372,5 +10372,155 @@
   "Quote no.",
   "Presupuesto n.º",
   "見積番号"
+ ],
+ "pg.q.ref": [
+  "Numero preventivo",
+  "Quote number",
+  "Número de presupuesto",
+  "見積番号"
+ ],
+ "pg.q.title": [
+  "Preventivo",
+  "Quote",
+  "Presupuesto",
+  "お見積り"
+ ],
+ "pg.q.proposal": [
+  "Il preventivo",
+  "The quote",
+  "El presupuesto",
+  "お見積り"
+ ],
+ "pg.q.status.quoted": [
+  "Preventivo pronto",
+  "Quote ready",
+  "Presupuesto listo",
+  "お見積りの準備ができました"
+ ],
+ "pg.q.status.quoted.text": [
+  "Guarda i servizi qui sotto: puoi accettare il preventivo, chiedere modifiche o declinare.",
+  "Have a look at the services below: you can accept the quote, ask for changes or decline.",
+  "Mira los servicios de abajo: puedes aceptar el presupuesto, pedir cambios o rechazarlo.",
+  "下のサービス内容をご確認ください。お見積りの承諾、変更のご相談、お見送りができます。"
+ ],
+ "pg.q.status.booked": [
+  "Preventivo accettato",
+  "Quote accepted",
+  "Presupuesto aceptado",
+  "お見積りを承諾済み"
+ ],
+ "pg.q.status.booked.text": [
+  "I servizi sono diventati prenotazioni confermate, con le condizioni di annullo di sempre.",
+  "The services have become confirmed bookings, with the usual cancellation terms.",
+  "Los servicios son ahora reservas confirmadas, con las condiciones de cancelación de siempre.",
+  "サービスは予約として確定しました。キャンセル条件はいつもどおりです。"
+ ],
+ "pg.q.status.declined": [
+  "Preventivo rifiutato",
+  "Quote declined",
+  "Presupuesto rechazado",
+  "お見積りをお見送り"
+ ],
+ "pg.q.status.declined.text": [
+  "Grazie comunque. Se cambi idea scrivimi.",
+  "Thank you anyway. If you change your mind, write to me.",
+  "Gracias de todos modos. Si cambias de idea, escríbeme.",
+  "ありがとうございました。お気持ちが変わりましたら、ご連絡ください。"
+ ],
+ "pg.q.status.closed": [
+  "Preventivo chiuso",
+  "Quote closed",
+  "Presupuesto cerrado",
+  "お見積りは終了しました"
+ ],
+ "pg.q.status.closed.text": [
+  "Questo preventivo non è più attivo. Se serve scrivimi.",
+  "This quote is no longer active. Write to me if needed.",
+  "Este presupuesto ya no está activo. Escríbeme si lo necesitas.",
+  "このお見積りは現在有効ではありません。必要でしたらご連絡ください。"
+ ],
+ "pg.q.accept": [
+  "Accetta il preventivo",
+  "Accept the quote",
+  "Aceptar el presupuesto",
+  "お見積りを承諾する"
+ ],
+ "pg.q.acceptConfirm": [
+  "Accettando, i servizi diventano prenotazioni confermate nella tua area, con le condizioni di annullo di sempre. Confermi?",
+  "If you accept, the services become confirmed bookings in your area, with the usual cancellation terms. Do you confirm?",
+  "Al aceptar, los servicios se convierten en reservas confirmadas en tu área, con las condiciones de cancelación de siempre. ¿Confirmas?",
+  "承諾すると、サービスはお客様のエリアで確定予約になります（キャンセル条件はいつもどおり）。よろしいですか？"
+ ],
+ "pg.q.declineConfirm": [
+  "Vuoi rifiutare il preventivo?",
+  "Do you want to decline the quote?",
+  "¿Quieres rechazar el presupuesto?",
+  "お見積りをお見送りしますか？"
+ ],
+ "pg.q.validUntil": [
+  "Preventivo valido fino al {date}",
+  "Quote valid until {date}",
+  "Presupuesto válido hasta el {date}",
+  "お見積りの有効期限：{date}"
+ ],
+ "pg.q.expired": [
+  "Questo preventivo è scaduto: scrivimi e lo riattivo volentieri.",
+  "This quote has expired: write to me and I will gladly reactivate it.",
+  "Este presupuesto ha caducado: escríbeme y lo reactivo con gusto.",
+  "このお見積りは有効期限が切れています。ご連絡いただければ、喜んで再開いたします。"
+ ],
+ "pg.q.download": [
+  "Scarica il preventivo (PDF)",
+  "Download the quote (PDF)",
+  "Descargar el presupuesto (PDF)",
+  "お見積り（PDF）をダウンロード"
+ ],
+ "pg.q.changesHint": [
+  "Scrivimi cosa cambieresti: ti rispondo con un preventivo aggiornato.",
+  "Tell me what you would change: I will reply with an updated quote.",
+  "Cuéntame qué cambiarías: te respondo con un presupuesto actualizado.",
+  "変更したい点をお知らせください。更新したお見積りをお送りします。"
+ ],
+ "pg.q.openBooking": [
+  "Apri la prenotazione",
+  "Open the booking",
+  "Abrir la reserva",
+  "予約を開く"
+ ],
+ "pg.q.openPackage": [
+  "Apri il pacchetto",
+  "Open the package",
+  "Abrir el paquete",
+  "パッケージを開く"
+ ],
+ "pg.q.flash.accepted": [
+  "Preventivo accettato, grazie! Le prenotazioni sono confermate.",
+  "Quote accepted, thank you! The bookings are confirmed.",
+  "¡Presupuesto aceptado, gracias! Las reservas están confirmadas.",
+  "お見積りを承諾いただきありがとうございます。予約が確定しました。"
+ ],
+ "home.todo.quote": [
+  "Preventivo pronto",
+  "Quote ready",
+  "Presupuesto listo",
+  "お見積りの準備ができました"
+ ],
+ "home.todo.quoteCta": [
+  "Apri il preventivo",
+  "Open the quote",
+  "Abrir el presupuesto",
+  "お見積りを開く"
+ ],
+ "pg.agency.listTitle": [
+  "Programmi e preventivi",
+  "Programmes and quotes",
+  "Programas y presupuestos",
+  "プログラムとお見積り"
+ ],
+ "pg.q.days": [
+  "Servizi",
+  "Services",
+  "Servicios",
+  "サービス内容"
  ]
 }

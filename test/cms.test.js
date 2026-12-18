@@ -687,7 +687,7 @@ test('agenda: un tour preso fuori dal sito (email, di persona) toglie le ore dal
     assert.match(page, /Tour privato fuori dal sito · tel\. 333 000 000/);
     assert.match(page, /Elimina tutti i giorni/);
     assert.match(page, /Un tour preso fuori dal sito\?/);
-    assert.match(await (await admin(`/admin/availability?m=${month}`)).text(), /Tour privato, famiglia Rossi/, 'anche fra gli impegni esterni');
+    assert.match(await (await admin(`/admin/availability?m=${month}`)).text(), /Impegni già inseriti: [1-9]/, 'la pagina Disponibilità rimanda all’Agenda e dice quanti impegni ci sono');
 
     // solo alcune ore: le altre restano prenotabili
     const day = iso(5);

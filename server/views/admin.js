@@ -16,11 +16,11 @@ import { meetingOf, themeText } from '../choices.js';
 // Il menu in alto ha poche voci (i gruppi); dentro ogni gruppo una riga di schede porta alle singole pagine.
 export const ADMIN_GROUPS = [
   { label: 'Agenda', items: [['/admin', 'Agenda'], ['/admin/todo', 'Da fare'], ['/admin/day', 'Scheda del giorno'], ['/admin/bookings', 'Prenotazioni'], ['/admin/programs', 'Programmi'], ['/admin/availability', 'Disponibilità'], ['/admin/waitlist', 'Lista d’attesa']] },
-  { label: 'Commerciale', items: [['/admin/leads/today', 'Oggi'], ['/admin/leads', 'Contatti'], ['/admin/leads/mail', 'Email'], ['/admin/leads/templates', 'Modelli'], ['/admin/leads/demo', 'Demo']] },
+  { label: 'Commerciale', items: [['/admin/leads/today', 'Oggi'], ['/admin/leads', 'Contatti'], ['/admin/leads/mail', 'Coda email'], ['/admin/leads/templates', 'Modelli'], ['/admin/leads/demo', 'Demo']] },
   { label: 'Clienti', items: [['/admin/partners', 'Partner'], ['/admin/discounts', 'Sconti'], ['/admin/feedback', 'Feedback']] },
   { label: 'Conti', items: [['/admin/invoices', 'Fatture'], ['/admin/stats', 'Statistiche']] },
   { label: 'Sito', items: [['/admin/tours', 'Tour B2C'], ['/admin/tours-b2b', 'Tour B2B'], ['/admin/prices', 'Listino'], ['/admin/rates', 'Tariffe a ore'], ['/admin/blog', 'Blog'], ['/admin/pages', 'Pagine'], ['/admin/texts', 'Testi'], ['/admin/media', 'Immagini'], ['/admin/periods', 'Periodi'], ['/admin/settings', 'Impostazioni']] },
-  { label: 'Aiuto', items: [['/admin/guide', 'Guida'], ['/admin/backup', 'Backup'], ['/admin/security', 'Sicurezza'], ['/admin/mail', 'Email']] },
+  { label: 'Aiuto', items: [['/admin/guide', 'Guida'], ['/admin/backup', 'Backup'], ['/admin/security', 'Sicurezza'], ['/admin/mail', 'Posta inviata']] },
 ];
 
 const WEEKDAYS = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
@@ -449,15 +449,8 @@ export function availabilityPage(ctx, { weekly, month, overrides, blocks, bookin
 </div>
 
 <div class="card pad">
-  <h2>Impegni esterni (blocchi orari)</h2>
-  <p class="muted">Per quando lavori con altre agenzie o hai un impegno: quella fascia sparisce dalle disponibilità.</p>
-  <form method="post" action="/admin/availability/block" class="form inline-form">
-    <input type="date" name="date" required> <input type="time" name="from" value="09:00" required> <span>–</span> <input type="time" name="to" value="13:00" required>
-    <input name="note" placeholder="Nota (es. Agenzia X)" maxlength="120"><input type="hidden" name="m" value="${month}"><button class="btn btn-gold" type="submit">Aggiungi</button>
-  </form>
-  ${blocks.length
-    ? html`<ul class="plain block-list">${blocks.map((bl) => html`<li><span>${fmtDate(bl.date, 'it', 'weekday')} · ${bl.start_time}–${bl.end_time}${bl.note ? ' · ' + bl.note : ''}</span><form method="post" action="/admin/availability/block/${bl.id}/delete"><input type="hidden" name="m" value="${month}"><button class="btn btn-sm btn-outline" type="submit">Elimina</button></form></li>`)}</ul>`
-    : html`<p class="muted">Nessun blocco.</p>`}
+  <h2>Impegni esterni e tour fuori dal sito</h2>
+  <p class="muted">Per togliere delle ore dalle disponibilità (un altro lavoro, una visita, un tour preso per email o di persona) usa l’<a href="/admin#privato">Agenda</a>: scegli il giorno e compila <strong>«Un tour preso fuori dal sito?»</strong>. Lì puoi scrivere un titolo e dei dettagli, bloccare più giorni o tutto il giorno, e li vedi nell’agenda.${blocks.length ? html` Impegni già inseriti: ${blocks.length} (li trovi e li elimini dall’Agenda).` : ''}</p>
 </div>`;
   return adminLayout(ctx, { title: 'Disponibilità', active: '/admin/availability', body, flash, error });
 }
