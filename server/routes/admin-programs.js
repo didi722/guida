@@ -10,6 +10,7 @@ import { optionalPhone } from '../countries.js';
 import { renderProposalPdf } from '../pdf.js';
 import { programDetailPage, programsAdminPage } from '../views/admin-programs.js';
 import { computeQuote, defaultValidUntil, parseQuoteForm, quoteBlocks, renderGuideQuotePdf } from '../guideQuote.js';
+import { publishQuoteAsProgram, withdrawQuoteProgram } from '../guideQuoteProgram.js';
 import { LIVE_BOOKING_SQL } from '../availability.js';
 import { guideQuotePage } from '../views/admin-quote.js';
 import { nowRome } from '../time.js';
@@ -113,28 +114,39 @@ export function adminProgramsRouter(app) {
     const account = values.agency ? db.prepare("SELECT * FROM accounts WHERE id = ? AND status = 'approved'").get(values.agency) : null;
     const computed = computeQuote(app, values, account);
     if (values.agency && !account) computed.errors.unshift('L’azienda scelta non è tra i partner approvati.');
-    // «blocca nelle mie disponibilità»: le ore dei servizi diventano impegni privati in agenda. Il gruppo (series) del modulo permette di
-    // rifare il blocco se cambi le ore e di toglierlo se togli la spunta, senza doppioni.
+    if (values.publish && !account && !computed.errors.length) computed.errors.unshift('Per mostrare il preventivo all’agenzia scegli l’azienda cliente tra i partner registrati.');
+    if (values.publish && !values.validUntil && !computed.errors.length) computed.errors.unshift('Per mostrarlo all’agenzia scrivi fino a quando il preventivo è valido.');
+    if (values.publish && values.validUntil && values.validUntil < nowRome().date && !computed.errors.length) computed.errors.unshift('La data di validità è già passata.');
+    // il gruppo (series) del modulo permette di rifare blocco e proposta senza doppioni e di toglierli se togli la spunta
     if (!values.blockSeries) values.blockSeries = crypto.randomBytes(6).toString('hex');
     let blocked = null;
+    let published = null;
     if (!computed.errors.length) {
+      // «mostra all'agenzia»: il preventivo diventa una proposta di programma nella sua area (Da fare), da accettare o rifiutare
+      if (values.publish) {
+        const out = publishQuoteAsProgram(app, { series: values.blockSeries, account, data: values, computed });
+        published = { ref: out.program.ref, id: out.program.id, kept: out.kept, status: out.program.status, company: account.company };
+        if (values.block && !out.kept) blocked = { days: computed.rows.filter((x) => x.ok).length, over: out.conflicts, hold: true, until: values.validUntil };
+      } else withdrawQuoteProgram(db, values.blockSeries);
+      // «blocca nelle mie disponibilità»: le ore diventano impegni privati in agenda, che si liberano da soli alla data di validità.
+      // Con la proposta all'agenzia le date sono già trattenute dal programma, quindi qui si tolgono (niente doppio blocco).
       db.prepare("DELETE FROM blocks WHERE series = ? AND kind = 'private' AND note LIKE 'Preventivo%'").run(values.blockSeries);
-      if (values.block) {
+      if (values.block && !values.publish) {
         const now = new Date().toISOString();
         let over = 0;
         const list = quoteBlocks(values, computed);
         for (const b of list) {
-          db.prepare("INSERT INTO blocks(date, start_time, end_time, note, title, details, kind, series, created_at) VALUES(?,?,?,?,?,?,'private',?,?)").run(b.date, b.start, b.end, b.title, b.title, b.details || null, values.blockSeries, now);
+          db.prepare("INSERT INTO blocks(date, start_time, end_time, note, title, details, kind, series, until, created_at) VALUES(?,?,?,?,?,?,'private',?,?,?)").run(b.date, b.start, b.end, b.title, b.title, b.details || null, values.blockSeries, values.validUntil || null, now);
           over += db.prepare(`SELECT COUNT(*) n FROM bookings WHERE date = ? AND ${LIVE_BOOKING_SQL} AND start_time < ? AND end_time > ?`).get(b.date, now, now, b.end, b.start).n;
         }
-        blocked = { days: list.length, over };
+        blocked = { days: list.length, over, until: values.validUntil };
       }
     }
     if (req.body.action === 'pdf' && !computed.errors.length) {
       const name = (values.name || 'agenzia').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agenzia';
       return sendPdf(res, await renderGuideQuotePdf(app, values, computed), `preventivo-${name}.pdf`, { download: true });
     }
-    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors, blocked }), computed.errors.length ? 400 : 200);
+    send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values, computed: computed.errors.length ? null : computed, errors: computed.errors, blocked, published }), computed.errors.length ? 400 : 200);
   });
 
   r.post('/programs', form, (req, res) => {

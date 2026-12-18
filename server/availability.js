@@ -39,7 +39,7 @@ export function loadAvailabilityContext(db, cfg, fromDate, toDate, nowMs, { igno
   const overrides = new Map(db.prepare('SELECT * FROM day_overrides WHERE date BETWEEN ? AND ?').all(fromDate, toDate).map((r) => [r.date, r]));
   const blocks = groupBy(
     [
-      ...db.prepare('SELECT date, start_time, end_time FROM blocks WHERE date BETWEEN ? AND ?').all(fromDate, toDate),
+      ...db.prepare('SELECT date, start_time, end_time FROM blocks WHERE date BETWEEN ? AND ? AND (until IS NULL OR until >= ?)').all(fromDate, toDate, nowRome(nowMs).date), // un blocco con scadenza (preventivo) si libera da solo
       // appuntamenti commerciali (visite, videochiamate…) fissati con l'opzione «togli queste ore dalle disponibilità»
       ...db.prepare("SELECT date, start_time, end_time FROM lead_appointments WHERE status = 'planned' AND blocks = 1 AND date BETWEEN ? AND ?").all(fromDate, toDate),
       // impegni letti dai calendari esterni (solo sorgenti attive)
