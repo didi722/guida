@@ -9,6 +9,9 @@ import { cleanText, formatMoney, parseEuros } from './util.js';
 
 const C = COLORS;
 export const MAX_ROWS = 10;
+/** Le voci che si possono abbuonare (non si fanno pagare) riga per riga; con «abbuona tutti i sovrapprezzi» valgono i primi tre. */
+export const WAIVABLE = ['festivo', 'superfestivo', 'night', 'earpieces'];
+const SURCHARGES = ['festivo', 'superfestivo', 'night'];
 export const MAX_EXTRAS = 4;
 
 const arr = (v) => [].concat(v ?? []).map(String);
@@ -22,7 +25,8 @@ export function parseQuoteForm(body = {}, { nowMs = Date.now() } = {}) {
   const rows = [];
   for (let i = 0; i < n; i++) {
     const row = { date: (dates[i] ?? '').trim(), start: (starts[i] ?? '').trim(), service: services[i] ?? 'guide', hours: (hours[i] ?? '').trim(), desc: cleanText(descs[i], 300), price: (prices[i] ?? '').trim() };
-    rows.push({ ...row, empty: !row.date && !row.desc && !row.price && !row.hours });
+    const waive = arr(body[`w_${i}`]).filter((k) => WAIVABLE.includes(k));
+    rows.push({ ...row, waive, empty: !row.date && !row.desc && !row.price && !row.hours });
   }
   const xd = col('x_desc');
   const xp = col('x_price');
@@ -36,6 +40,7 @@ export function parseQuoteForm(body = {}, { nowMs = Date.now() } = {}) {
     pax: Number.isInteger(pax) && pax >= 1 && pax <= 500 ? pax : 0,
     validUntil: isDate(body.validUntil) ? body.validUntil : '',
     clientRef: cleanText(body.clientRef, 120),
+    waiveAll: body.waiveAll === '1' || body.waiveAll === 'on',
     notes: String(body.notes ?? '').replace(/\r\n/g, '\n').trim().slice(0, 1500),
     rows: rows.filter((r) => !r.empty),
     extras,
@@ -76,9 +81,12 @@ export function computeQuote(app, data, account = null) {
       out.lines = q.lines.map((l) => ({
         key: l.key,
         cents: l.cents,
+        waivable: WAIVABLE.includes(l.key),
+        waived: WAIVABLE.includes(l.key) && (r.waive?.includes(l.key) || (data.waiveAll && SURCHARGES.includes(l.key))),
         label: { base: t('hourly.line.base', { hours: hoursLabel(t, data.lang, l.hours) }), festivo: t('hourly.line.festivo', { pct: l.pct }), superfestivo: t('hourly.line.superfestivo', { pct: l.pct }), night: t('hourly.line.night', { pct: l.pct, min: l.minutes }), earpieces: t('hourly.line.earpieces', { n: l.pax, price: formatMoney(l.unitCents, data.lang) }) }[l.key] ?? l.key,
       }));
-      out.totalCents = q.totalCents;
+      out.totalCents = out.lines.reduce((sum, l) => sum + (l.waived ? 0 : l.cents), 0);
+      out.listCents = q.totalCents;
     }
     out.ok = true;
     return out;
@@ -149,7 +157,7 @@ export async function renderGuideQuotePdf(app, data, computed) {
       yy += 2;
       for (const l of r.lines) {
         doc.font('R').fontSize(9).fillColor(C.muted).text(fold(l.label), col.what + 4, yy, { width: whatW - 4 });
-        doc.font('R').fontSize(9).fillColor(C.muted).text(money(l.cents), col.price, yy, { width: 78, align: 'right', lineBreak: false });
+        doc.font('R').fontSize(9).fillColor(C.muted).text(l.waived ? fold(t('gq.waived')) : money(l.cents), col.price, yy, { width: 78, align: 'right', lineBreak: false });
         yy += doc.font('R').fontSize(9).heightOfString(fold(l.label), { width: whatW - 4 }) + 3;
       }
     }

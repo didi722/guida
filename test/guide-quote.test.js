@@ -49,6 +49,21 @@ test('preventivo: prezzo concordato al posto del listino; condizioni del partner
   assert.match(computeQuote(app, parseQuoteForm({}), null).errors.join(' '), /almeno un servizio/);
 });
 
+test('preventivo: i sovrapprezzi si possono abbuonare (una voce o tutti) e nel PDF risultano abbuonati', needText, async () => {
+  const app = makeApp();
+  const one = computeQuote(app, parseQuoteForm({ ...BODY, w_1: ['festivo'] }), null);
+  assert.equal(one.rows[1].totalCents, 37000, 'senza il +20% della domenica');
+  assert.equal(one.rows[1].lines.find((l) => l.key === 'festivo').waived, true);
+  assert.equal(one.rows[1].lines.find((l) => l.key === 'festivo').cents, 7400, 'l’importo resta per mostrarlo');
+  assert.equal(one.totalCents, 8000 + 37000 + 17400 + 4800);
+  const all = computeQuote(app, parseQuoteForm({ ...BODY, waiveAll: '1' }), null);
+  assert.equal(all.rows[1].totalCents, 37000);
+  const data = parseQuoteForm({ ...BODY, waiveAll: '1' });
+  const text = squash(pdfText(await renderGuideQuotePdf(app, data, computeQuote(app, data, null))));
+  assert.ok(text.includes('abbuonato'), 'il PDF dice che il supplemento è abbuonato');
+  assert.ok(text.includes('67'), 'totale senza supplemento: 8000+37000+17400+4800 = 67.200');
+});
+
 test('preventivo: PDF con il dettaglio dei costi, in tutte le lingue, una pagina', needText, async () => {
   const app = makeApp({ site: { email: 'info@example.com' } });
   for (const lang of ['it', 'en', 'es', 'ja']) {
@@ -86,6 +101,17 @@ test('Pannello: pagina del preventivo (solo da loggati), calcolo e scarico del P
     const calc = await post({ ...BODY, action: 'calc' });
     assert.equal(calc.status, 200);
     assert.match(await calc.text(), /746/);
+    // il prezzo mentre si scrive
+    const row = (o) => fetch(s.base + '/admin/quote/row', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode({ date: '2027-07-04', start: '', service: 'guide', hours: '5', pax: '12', ...o }) }).then((r) => r.json());
+    const live = await row({});
+    assert.equal(live.ok, true, JSON.stringify(live));
+    assert.equal(live.totalCents, 44400);
+    assert.deepEqual(live.lines.map((l) => [l.key, l.waivable, l.waived]), [['base', false, false], ['festivo', true, false]]);
+    assert.equal((await row({ w: 'festivo' })).totalCents, 37000);
+    assert.equal((await row({ waiveAll: '1' })).totalCents, 37000);
+    assert.equal((await row({ price: '400' })).totalCents, 40000);
+    assert.deepEqual(await row({ date: '' }), { ok: false }, 'riga incompleta: nessun prezzo, nessun errore');
+    assert.match(await (await post({ ...BODY, action: 'calc', waiveAll: '1' })).text(), /abbuonato/);
     const bad = await post({ ...BODY, r_date: ['', '', ''], action: 'pdf' });
     assert.equal(bad.status, 400, 'con errori non si scarica nulla');
     const pdf = await post({ ...BODY, action: 'pdf' });

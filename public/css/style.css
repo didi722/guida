@@ -1392,3 +1392,12 @@ ol.info-list { list-style: decimal; }
   .post-rail > .post-card { flex-basis: 86%; grid-template-columns: 1fr; }
   .post-rail > .post-card .card-media { min-height: 0; height: auto; }
 }
+
+/* preventivo per un'agenzia: il prezzo di ogni riga mentre la si scrive, una voce per riga */
+.quote-live { margin-top: 10px; }
+.quote-lines { display: grid; gap: 4px; margin-bottom: 6px; }
+.quote-line { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--line, #e7e2d6); }
+.quote-line > span { flex: 1 1 auto; }
+.quote-line > .num { flex: 0 0 auto; min-width: 7ch; text-align: right; }
+.quote-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.quote-total .num { font-size: 1.4rem; }

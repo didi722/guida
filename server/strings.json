@@ -10360,5 +10360,11 @@
   "Issued on",
   "Emitido el",
   "発行日"
+ ],
+ "gq.waived": [
+  "abbuonato",
+  "waived",
+  "sin cargo",
+  "免除"
  ]
 }
