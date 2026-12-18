@@ -2,6 +2,7 @@
 // nella sua area, con accetta / rifiuta. Se vuoi, le date restano trattenute finché la proposta è valida (poi si liberano da sole).
 import { ProgramError, createProgramRequest, dayConflicts, getProgram, markQuoted, programDays, saveProposal, setProgramStatus } from './programs.js';
 import { formatMoney } from './util.js';
+import { LANG_META } from './langs.js';
 import { quoteBlocks } from './guideQuote.js';
 import { nowRome } from './time.js';
 
@@ -29,7 +30,7 @@ export function publishQuoteAsProgram(app, { series, account, data, computed }, 
   const rows = computed.rows.filter((r) => r.ok);
   const days = rows.map((r, i) => ({
     date: r.date, start: blocks[i].start, end: blocks[i].end,
-    title: `${SERVICE_IT[r.service]} · ${String(r.hoursNum).replace('.', ',')} h`,
+    title: `${SERVICE_IT[r.service]} · ${String(r.hoursNum).replace('.', ',')} h · ${LANG_META[r.tlang]?.name ?? ''}`,
     description: [r.desc, r.lines.length > 1 ? r.lines.map((l) => `${l.label}: ${l.waived ? 'abbuonato' : formatMoney(l.cents, 'it')}`).join(' · ') : ''].filter(Boolean).join('\n'),
     priceCents: r.totalCents,
   }));

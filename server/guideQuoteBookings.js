@@ -5,6 +5,7 @@ import { BookingError, createBooking } from './bookings.js';
 import { quoteNo } from './quoteNo.js';
 import { cleanText, formatMoney, newRef, newToken } from './util.js';
 import { isTime } from './time.js';
+import { LANG_META } from './langs.js';
 import { readParty } from './party.js';
 import { tx } from './db.js';
 import { dayConflicts, getProgram, programDays, proposalExpired, setProgramStatus } from './programs.js';
@@ -26,6 +27,7 @@ export function planQuote(app, { account, data, computed }) {
     if (!isTime(r.start)) errors.push(`Riga ${r.no}: scrivi l’orario di inizio (serve alla prenotazione).`);
     if (!tour) errors.push(`Riga ${r.no}: non c’è un servizio a ore attivo per le agenzie per «${SERVICE_IT[r.service]}» (creane uno in Sito › Tour).`);
     const party = tour ? readParty({ pax: String(data.pax || 1) }, { max: tour.maxParticipants }) : null;
+    if (tour?.languages?.length && !tour.languages.includes(r.tlang || data.lang)) errors.push(`Riga ${r.no}: il servizio non è offerto in ${LANG_META[r.tlang || data.lang]?.name} (lingue previste: ${tour.languages.map((l) => LANG_META[l]?.name ?? l).join(', ')}).`);
     if (tour && !party) errors.push(`Riga ${r.no}: ${data.pax} persone non vanno bene per questo servizio.`);
     return { r, i, tour, party };
   });
@@ -63,7 +65,7 @@ export function acceptQuoteAsBookings(app, { series, account, data, computed }, 
     const notes = [mark, r.desc, i === 0 && extras.length ? `Altre voci: ${extras.map((x) => `${x.desc} ${formatMoney(x.cents, 'it')}`).join(' · ')}` : ''].filter(Boolean).join(' ');
     try {
       created.push(createBooking(app, {
-        tourSlug: tour.slug, date: r.date, time: r.start, party, hours: r.hoursNum, channel: 'b2b', account,
+        tourSlug: tour.slug, tourLang: r.tlang || data.lang, date: r.date, time: r.start, party, hours: r.hoursNum, channel: 'b2b', account,
         name: account.contact_name, email: account.email, phone: account.phone, lang: account.lang, clientRef: data.clientRef, notes,
         groupId, manual: { totalCents: price, paid: false },
       }));

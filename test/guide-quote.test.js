@@ -579,3 +579,21 @@ test('preventivo senza orario di inizio: l’agenzia lo vede ma non può accetta
     s.close();
   }
 });
+
+test('preventivo: lingua del servizio per ogni riga (di partenza quella del PDF): nel PDF, nella proposta e nelle prenotazioni', async () => {
+  const { addDays, nowRome } = await import('../server/time.js');
+  const s = await start();
+  try {
+    const agency = addAccount(s.app.db, { email: 'cinzia@toptours.example', company: 'Top Tours Srl', contact_name: 'Cinzia' });
+    const body = { ...BODY, validUntil: addDays(nowRome().date, 10), agency: String(agency.id), r_start: ['14:00', '09:00', '09:30'], r_tlang: ['', 'es', 'en'], blockSeries: '888888888888', publish: '1', action: 'create' };
+    const c = computeQuote(s.app, parseQuoteForm(body), null);
+    assert.deepEqual(c.rows.map((r) => r.tlang), ['it', 'es', 'en']);
+    const page = await (await fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) })).text();
+    assert.match(page, /name="r_tlang"/);
+    assert.deepEqual(s.app.db.prepare('SELECT title FROM program_days ORDER BY date').all().map((d) => d.title.split(' · ').pop()), ['Italiano', 'Español', 'English']);
+    await fetch(s.base + '/admin/quotes/888888888888/accept', { method: 'POST', redirect: 'manual', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode({}) });
+    assert.deepEqual(s.app.db.prepare('SELECT tour_lang FROM bookings ORDER BY date').all().map((b) => b.tour_lang), ['it', 'es', 'en']);
+  } finally {
+    s.close();
+  }
+});
