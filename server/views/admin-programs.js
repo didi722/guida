@@ -31,6 +31,7 @@ const dateRange = (p) => (p.date_from ? `${fmtDate(p.date_from, 'it', 'short')}$
 export function programsAdminPage(ctx, { tab, items, counts, agencies = [], flash, error, values = {} }) {
   const tabs = [['open', 'Da gestire'], ['confirmed', 'Confermati'], ['archive', 'Archivio']];
   const body = html`
+<p class="back-link"><a href="/admin/quotes">← Preventivi</a></p>
 <div class="tabs">${tabs.map(([k, l]) => html`<a href="/admin/programs?tab=${k}" ${tab === k ? raw('aria-current="page"') : ''}>${l}${counts[k] ? ` (${counts[k]})` : ''}</a>`)}</div>
 ${items.length
   ? html`<div class="card table-wrap"><table class="table"><thead><tr><th>Richiesta</th><th>Date</th><th class="num">Pers.</th><th>Stato</th><th class="num">Totale</th></tr></thead><tbody>
@@ -43,7 +44,7 @@ ${items.length
   </tbody></table></div>`
   : html`<p class="muted">Nessun programma in questa sezione.</p>`}
 
-<section class="card pad"><h2>Preventivo per un’agenzia</h2><p class="muted">Una richiesta arrivata per email? Calcola il prezzo dal listino e scarica il PDF con il dettaglio dei costi, da allegare alla tua risposta.</p><a class="btn btn-outline btn-sm" href="/admin/quotes">Preventivi creati</a> <a class="btn btn-gold btn-sm" href="/admin/quote">Prepara un preventivo (PDF)</a></section>
+<p class="small muted">Le richieste di soggiorni di più giorni arrivate dal sito. I preventivi per le agenzie sono nella pagina <a href="/admin/quotes">Preventivi</a>.</p>
 
 <details class="card pad how-to" ${error ? raw('open') : raw('hidden')}>
   <summary>Nuovo programma (richiesta arrivata per telefono o email)</summary>
@@ -70,7 +71,7 @@ ${items.length
     <button class="btn btn-gold" type="submit">Crea e prepara la proposta</button>
   </form>
 </details>`;
-  return adminLayout(ctx, { title: 'Programmi di più giorni', active: '/admin/programs', body, flash, error, scripts: `<script src="/js/admin-programs.js?v=${ctx.app.assetVersion}" defer></script>` });
+  return adminLayout(ctx, { title: 'Richieste di programma', active: '/admin/quotes', body, flash, error, scripts: `<script src="/js/admin-programs.js?v=${ctx.app.assetVersion}" defer></script>` });
 }
 
 /** Righe iniziali del modulo: quelle salvate più qualche riga vuota (date precompilate dalla richiesta). */
@@ -225,6 +226,6 @@ ${anyConflict && p.status !== 'declined' && p.status !== 'closed' ? html`<div cl
   <label class="field"><textarea name="admin_notes" rows="3" maxlength="2000">${p.admin_notes ?? ''}</textarea></label>
   <button class="btn btn-outline" type="submit">Salva note</button>
 </form>`;
-  return adminLayout(ctx, { title: p.proposal_title || `Programma ${p.ref}`, active: '/admin/programs', body, flash, error, scripts: `<script src="/js/admin-programs.js?v=${ctx.app.assetVersion}" defer></script>` });
+  return adminLayout(ctx, { title: p.proposal_title || `Programma ${p.ref}`, active: '/admin/quotes', body, flash, error, scripts: `<script src="/js/admin-programs.js?v=${ctx.app.assetVersion}" defer></script>` });
 }
 

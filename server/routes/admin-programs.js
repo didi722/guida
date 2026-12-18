@@ -118,7 +118,7 @@ export function adminProgramsRouter(app) {
   // i preventivi creati: si riaprono, e «mostra in agenda» si accende e si spegne senza rifare il preventivo né scrivere all'agenzia
   const quoteFlash = { agendaOn: 'Ore bloccate nella tua agenda.', agendaOff: 'Ore liberate nella tua agenda.', accepted: 'Preventivo accettato: i servizi sono diventati prenotazioni dell’agenzia.', acceptedMail: 'Preventivo accettato: prenotazioni create e conferma mandata all’agenzia.' };
   const quoteDetail = (req, res, q, extra = {}, status = 200) => send(res, guideQuoteDetailPage(ctxOf(req), { q, program: gqProgram(db, q.series), result: gqResult(db, q), flash: quoteFlash[String(req.query.ok ?? '')] ?? '', over: Number(req.query.over) || 0, ...extra }), status);
-  r.get('/quotes', (req, res) => send(res, guideQuotesListPage(ctxOf(req), { quotes: gqList(db), tab: ['open', 'accepted', 'archive'].includes(req.query.tab) ? req.query.tab : 'open' })));
+  r.get('/quotes', (req, res) => send(res, guideQuotesListPage(ctxOf(req), { quotes: gqList(db), programRequests: db.prepare("SELECT COUNT(*) n FROM programs WHERE quote_series IS NULL AND status IN ('new','quoted','accepted')").get().n, tab: ['open', 'accepted', 'archive'].includes(req.query.tab) ? req.query.tab : 'open' })));
   r.get('/quotes/:series', (req, res, next) => {
     const q = gqBySeries(db, req.params.series);
     if (!q) return next();

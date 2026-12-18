@@ -97,7 +97,7 @@ test('Pannello: pagina del preventivo (solo da loggati), calcolo e scarico del P
     assert.match(page, /Preventivo per un’agenzia/);
     assert.match(page, /name="r_date"/);
     assert.match(page, /data-remove-row/);
-    assert.match(await (await fetch(s.base + '/admin/programs', { headers: { cookie: s.cookie } })).text(), /href="\/admin\/quote"/);
+    assert.match(await (await fetch(s.base + '/admin/quotes', { headers: { cookie: s.cookie } })).text(), /href="\/admin\/quote"/);
     const post = (body) => fetch(s.base + '/admin/quote', { method: 'POST', headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: encode(body) });
     const calc = await post({ ...BODY, action: 'calc' });
     assert.equal(calc.status, 200);
