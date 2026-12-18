@@ -97,7 +97,7 @@ export function adminProgramsRouter(app) {
     const values = parseQuoteForm({});
     values.validUntil = defaultValidUntil(nowRome().date);
     values.blockSeries = crypto.randomBytes(6).toString('hex');
-    values.notesRaw = 'Il preventivo non ha valore vincolante ed è valido per i servizi indicati fino a {data}.\nNon inclusi: trasporti (taxi acqueo, bus), ingressi ai monumenti e mance.';
+    values.notesRaw = 'Il preventivo non ha valore vincolante ed è valido per i servizi indicati fino a {data}.';
     values.notes = resolveNotes(values.notesRaw, values.validUntil);
     send(res, guideQuotePage(ctxOf(req), { agencies: agenciesForQuote(), values }));
   });
