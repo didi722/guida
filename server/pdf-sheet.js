@@ -76,7 +76,7 @@ function drawText(doc, text, [x, y, w, h], { max = 17, min = 9 } = {}) {
     const indent = b.type === 'li' ? size * 1.1 : 0;
     if (b.type === 'li') doc.fillColor(C.bronze).text('•', x, cy, { width: indent, lineBreak: false }).fillColor(C.text);
     const opts = { width: w - indent, lineGap: size * 0.28 };
-    doc.text(fold(b.text), x + indent, cy, opts);
+    if (cy < y + h) doc.text(fold(b.text), x + indent, cy, { ...opts, height: y + h - cy }); // (con l'altezza il testo che non ci sta si ferma: non apre una pagina nuova)
     cy += doc.heightOfString(fold(b.text), opts) + (i < blocks.length - 1 ? size * (blocks[i + 1].type === 'li' && b.type === 'li' ? GAP.li : GAP.p) : 0);
   });
   doc.restore();
