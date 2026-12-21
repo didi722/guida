@@ -68,6 +68,11 @@ function drawText(doc, text, [x, y, w, h], { max = 17, min = 9 } = {}) {
   let size = max;
   while (size > min && measure(doc, blocks, size, w) > h) size -= 0.5;
   const fits = measure(doc, blocks, size, w) <= h;
+  // se la casella non si riempie e ci sono più paragrafi, lo spazio che avanza si distribuisce tra i paragrafi (non tra le voci di un elenco)
+  const between = blocks.slice(1).map((b, i) => !(b.type === 'li' && blocks[i].type === 'li'));
+  const gaps = between.filter(Boolean).length;
+  const extra = fits && gaps ? (h - measure(doc, blocks, size, w)) / gaps : 0;
+  const gapAfter = (i) => (i >= blocks.length - 1 ? 0 : size * (blocks[i + 1].type === 'li' && blocks[i].type === 'li' ? GAP.li : GAP.p) + (between[i] ? extra : 0));
   doc.save();
   doc.rect(x, y, w, h + 2).clip();
   doc.fillColor(C.text).font('R').fontSize(size);
@@ -77,7 +82,7 @@ function drawText(doc, text, [x, y, w, h], { max = 17, min = 9 } = {}) {
     if (b.type === 'li') doc.fillColor(C.bronze).text('•', x, cy, { width: indent, lineBreak: false }).fillColor(C.text);
     const opts = { width: w - indent, lineGap: size * 0.28 };
     if (cy < y + h) doc.text(fold(b.text), x + indent, cy, { ...opts, height: y + h - cy }); // (con l'altezza il testo che non ci sta si ferma: non apre una pagina nuova)
-    cy += doc.heightOfString(fold(b.text), opts) + (i < blocks.length - 1 ? size * (blocks[i + 1].type === 'li' && b.type === 'li' ? GAP.li : GAP.p) : 0);
+    cy += doc.heightOfString(fold(b.text), opts) + gapAfter(i);
   });
   doc.restore();
   return fits;
