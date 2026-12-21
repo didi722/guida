@@ -49,38 +49,103 @@ export function blocksOf(text) {
   return blocks;
 }
 
+/** «**grassetto**» e «*corsivo*» in un testo → pezzi { t, b, i }. Un asterisco senza il suo compagno resta com'è. */
+export function runsOf(text) {
+  const runs = [];
+  let last = 0;
+  const re = /\*\*(\S(?:[^*]*?\S)?)\*\*|\*(\S(?:[^*]*?\S)?)\*/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) runs.push({ t: text.slice(last, m.index) });
+    runs.push(m[1] != null ? { t: m[1], b: true } : { t: m[2], i: true });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) runs.push({ t: text.slice(last) });
+  return runs.length ? runs : [{ t: '' }];
+}
+
 const GAP = { p: 1.2, li: 0.4 };
+// ───────────── impaginazione del testo ─────────────
+const CJK_CHAR = /[\u2E80-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/;
+const fontOf = (r) => (r.b ? 'B' : r.i ? 'I' : 'R');
+
+/** Il testo di un blocco spezzato in parole e spazi, ciascuno con il suo carattere (le righe si vanno a capo da sole; i caratteri giapponesi vanno a capo ovunque). */
+function tokensOf(text) {
+  const out = [];
+  for (const run of runsOf(text)) {
+    let word = '';
+    const push = () => { if (word) out.push({ t: word, font: fontOf(run), space: false }); word = ''; };
+    for (const ch of run.t) {
+      if (/\s/.test(ch)) { push(); out.push({ t: ' ', font: fontOf(run), space: true }); } else if (CJK_CHAR.test(ch)) { push(); out.push({ t: ch, font: fontOf(run), space: false, cjk: true }); } else word += ch;
+    }
+    push();
+  }
+  return out;
+}
+
+/** Le righe di un blocco: ogni riga è un elenco di pezzi { t, font, x } (x relativo all'inizio della casella), e la larghezza è già misurata. */
+function layoutBlock(doc, text, size, width) {
+  const lines = [[]];
+  let x = 0;
+  for (const tk of tokensOf(text)) {
+    doc.font(tk.font).fontSize(size);
+    const w = doc.widthOfString(tk.t);
+    const line = lines[lines.length - 1];
+    if (tk.space) {
+      if (line.length) { x += w; line.push({ ...tk, w, x: x - w }); }
+      continue;
+    }
+    if (x + w > width && line.some((p) => !p.space)) {
+      while (line.length && line[line.length - 1].space) line.pop(); // niente spazi in fondo alla riga
+      lines.push([]);
+      x = 0;
+    }
+    lines[lines.length - 1].push({ ...tk, w, x });
+    x += w;
+  }
+  doc.font('R');
+  return lines.filter((l) => l.length);
+}
+
+/** L'altezza di una riga (con l'interlinea) per un corpo. */
+const lineHeight = (doc, size) => { doc.font('R').fontSize(size); return doc.heightOfString('Ag', { width: 10000, lineGap: size * 0.28 }); };
+
+function blockLines(doc, b, size, w) {
+  return layoutBlock(doc, b.text, size, w - (b.type === 'li' ? size * 1.1 : 0));
+}
+
 function measure(doc, blocks, size, w) {
-  doc.font('R').fontSize(size);
+  const lh = lineHeight(doc, size);
   let h = 0;
   blocks.forEach((b, i) => {
-    const indent = b.type === 'li' ? size * 1.1 : 0;
-    h += doc.heightOfString(fold(b.text), { width: w - indent, lineGap: size * 0.28 });
+    h += blockLines(doc, b, size, w).length * lh;
     if (i < blocks.length - 1) h += size * (blocks[i + 1].type === 'li' && b.type === 'li' ? GAP.li : GAP.p);
   });
   return h;
 }
 
-/** Scrive un testo in un riquadro con il corpo più grande che ci sta (da `max` a `min`). @returns {boolean} false se non ci sta nemmeno al minimo (viene tagliato). */
+/** Scrive un testo in un riquadro con il corpo più grande che ci sta (da `max` a `min`), al centro in verticale se `center`. @returns {boolean} false se non ci sta nemmeno al minimo (viene tagliato). */
 function drawText(doc, text, [x, y, w, h], { max = 17, min = 9, center = false } = {}) {
-  const blocks = blocksOf(text);
+  const blocks = blocksOf(fold(text));
   if (!blocks.length) return true;
   let size = max;
   while (size > min && measure(doc, blocks, size, w) > h) size -= 0.5;
-  const fits = measure(doc, blocks, size, w) <= h;
-  const gapAfter = (i) => (i >= blocks.length - 1 ? 0 : size * (blocks[i + 1].type === 'li' && blocks[i].type === 'li' ? GAP.li : GAP.p));
+  const total = measure(doc, blocks, size, w);
+  const fits = total <= h;
+  const lh = lineHeight(doc, size);
   doc.save();
   doc.rect(x, y, w, h + 2).clip();
-  doc.fillColor(C.text).font('R').fontSize(size);
-  // il testo sta al centro della casella, in verticale
-  let cy = center && fits ? y + (h - measure(doc, blocks, size, w)) / 2 : y;
+  doc.fillColor(C.text).fontSize(size);
+  let cy = center && fits ? y + (h - total) / 2 : y;
   blocks.forEach((b, i) => {
     const indent = b.type === 'li' ? size * 1.1 : 0;
-    if (b.type === 'li') doc.fillColor(C.bronze).text('•', x, cy, { width: indent, lineBreak: false }).fillColor(C.text);
-    const opts = { width: w - indent, lineGap: size * 0.28 };
-    if (cy < y + h) doc.text(fold(b.text), x + indent, cy, { ...opts, height: y + h - cy }); // (con l'altezza il testo che non ci sta si ferma: non apre una pagina nuova)
-    cy += doc.heightOfString(fold(b.text), opts) + gapAfter(i);
+    if (b.type === 'li' && cy < y + h) doc.font('R').fillColor(C.bronze).text('•', x, cy, { width: indent, lineBreak: false }).fillColor(C.text);
+    for (const line of blockLines(doc, b, size, w)) {
+      if (cy + lh <= y + h + 2) for (const p of line) if (!p.space) doc.font(p.font).fontSize(size).text(p.t, x + indent + p.x, cy, { lineBreak: false });
+      cy += lh;
+    }
+    if (i < blocks.length - 1) cy += size * (blocks[i + 1].type === 'li' && b.type === 'li' ? GAP.li : GAP.p);
   });
+  doc.font('R');
   doc.restore();
   return fits;
 }

@@ -9,7 +9,7 @@ import { createConfig, ROOT } from '../server/config.js';
 import { openDb } from '../server/db.js';
 import { isPdf } from './helpers.js';
 import { blankSheet, htmlToText, normalizeSheet, sheetFromTour, LAYOUTS, MAX_PAGES } from '../server/tourSheets.js';
-import { blocksOf, renderSheetPdf } from '../server/pdf-sheet.js';
+import { blocksOf, renderSheetPdf, runsOf } from '../server/pdf-sheet.js';
 
 process.env.GUIDA_QUIET = '1';
 const tmp = path.join(ROOT, 'data', 'test-tour-sheets-' + crypto.randomBytes(3).toString('hex'));
@@ -68,6 +68,7 @@ test('scheda: pulizia di ciò che arriva dal browser, elenchi e testo dei tour',
     assert.deepEqual(clean.pages[1].images, [img, null, img], 'tre immagini, quella che non esiste diventa vuota');
     assert.equal(normalizeSheet({}, media).pages.length, 1, 'almeno una pagina');
     assert.deepEqual(blocksOf('Intro\nseconda riga\n\n- uno\n- due\n\nFine'), [{ type: 'p', text: 'Intro seconda riga' }, { type: 'li', text: 'uno' }, { type: 'li', text: 'due' }, { type: 'p', text: 'Fine' }]);
+    assert.deepEqual(runsOf('a **b c** d *e* f * g ** h *i'), [{ t: 'a ' }, { t: 'b c', b: true }, { t: ' d ' }, { t: 'e', i: true }, { t: ' f * g ** h *i' }], 'grassetto, corsivo e asterischi spaiati');
     assert.equal(htmlToText('<p>Uno &amp; due</p><ul><li>a</li><li>b</li></ul>'), 'Uno & due\n\n- a\n- b');
     const tour = s.app.content.tours.find((t) => t.audience === 'b2c');
     const fromTour = sheetFromTour(tour, 'it');
@@ -95,8 +96,13 @@ test('scheda: archivio e PDF in formato presentazione, con avvisi per testo lung
     assert.equal(buffer.toString('latin1').match(/\/Type \/Page\b/g).length, 2, 'una pagina del PDF per pagina della scheda');
     assert.match(buffer.toString('latin1'), /\/MediaBox \[0 0 960 540\]/);
     assert.deepEqual(warnings, ['Pagina 2: il testo è troppo lungo e viene tagliato: accorcialo o spostalo in un\'altra pagina.', 'Pagina 2: mancano 2 immagini.']);
+    // grassetto, corsivo e testo giapponese si impaginano senza errori né pagine in più
+    const rich = app.sheets.save(sheet.id, { title: 'Ricca', lang: 'ja', pages: [{ layout: 'text', title: 'ヴェネツィア', text: '**太字**と*斜体*の文章です。' + 'ラグーナを歩きます。'.repeat(20) + '\n\n- **ひとつ**\n- *ふたつ*' }] });
+    const richPdf = await renderSheetPdf(app, rich);
+    assert.deepEqual(richPdf.warnings, []);
+    assert.equal(richPdf.buffer.toString('latin1').match(/\/Type \/Page\b/g).length, 1);
     const copy = app.sheets.duplicate(sheet.id);
-    assert.equal(copy.title, 'Venezia e la laguna (copia)');
+    assert.equal(copy.title, 'Ricca (copia)');
     assert.equal(app.sheets.remove(copy.id), true);
     assert.equal(app.sheets.get(copy.id), null);
   } finally {

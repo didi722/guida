@@ -1449,3 +1449,4 @@ ol.info-list { list-style: decimal; }
 .sheet-picker { width: min(760px, 94vw); border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: var(--card); color: var(--text); } .sheet-picker::backdrop { background: rgba(0, 0, 0, .45); }
 .sheet-picker-grid { max-height: 52vh; overflow: auto; } .sheet-picker-grid .media-choice { padding: 0; font: inherit; } .sheet-picker-grid .media-choice.is-selected { border-color: var(--bronze); box-shadow: 0 0 0 2px var(--gold-soft); }
 @media (max-width: 860px) { .sheet-main { grid-template-columns: 1fr; } .sheet-bar { grid-template-columns: 1fr; } .sheet-pages ol { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } }
+.sheet-fmt { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
