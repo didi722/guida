@@ -49,7 +49,7 @@ export function blocksOf(text) {
   return blocks;
 }
 
-const GAP = { p: 0.95, li: 0.4 };
+const GAP = { p: 1.2, li: 0.4 };
 function measure(doc, blocks, size, w) {
   doc.font('R').fontSize(size);
   let h = 0;
@@ -68,16 +68,12 @@ function drawText(doc, text, [x, y, w, h], { max = 17, min = 9, center = false }
   let size = max;
   while (size > min && measure(doc, blocks, size, w) > h) size -= 0.5;
   const fits = measure(doc, blocks, size, w) <= h;
-  // se la casella non si riempie e ci sono più paragrafi, lo spazio che avanza si distribuisce tra i paragrafi (non tra le voci di un elenco)
-  const between = blocks.slice(1).map((b, i) => !(b.type === 'li' && blocks[i].type === 'li'));
-  const gaps = between.filter(Boolean).length;
-  const extra = fits && gaps ? (h - measure(doc, blocks, size, w)) / gaps : 0;
-  const gapAfter = (i) => (i >= blocks.length - 1 ? 0 : size * (blocks[i + 1].type === 'li' && blocks[i].type === 'li' ? GAP.li : GAP.p) + (between[i] ? extra : 0));
+  const gapAfter = (i) => (i >= blocks.length - 1 ? 0 : size * (blocks[i + 1].type === 'li' && blocks[i].type === 'li' ? GAP.li : GAP.p));
   doc.save();
   doc.rect(x, y, w, h + 2).clip();
   doc.fillColor(C.text).font('R').fontSize(size);
-  // un solo paragrafo: sta al centro della casella, in verticale
-  let cy = center && fits && blocks.length === 1 && blocks[0].type === 'p' ? y + (h - measure(doc, blocks, size, w)) / 2 : y;
+  // il testo sta al centro della casella, in verticale
+  let cy = center && fits ? y + (h - measure(doc, blocks, size, w)) / 2 : y;
   blocks.forEach((b, i) => {
     const indent = b.type === 'li' ? size * 1.1 : 0;
     if (b.type === 'li') doc.fillColor(C.bronze).text('•', x, cy, { width: indent, lineBreak: false }).fillColor(C.text);
