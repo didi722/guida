@@ -49,7 +49,7 @@ export function blocksOf(text) {
   return blocks;
 }
 
-const GAP = { p: 0.55, li: 0.3 };
+const GAP = { p: 0.95, li: 0.4 };
 function measure(doc, blocks, size, w) {
   doc.font('R').fontSize(size);
   let h = 0;
