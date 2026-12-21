@@ -1085,7 +1085,7 @@ Una volta inviata finisce nel **Registro**, il contatto passa a *Contattata* e i
 
 - **Nuova scheda**: parti vuota, oppure da uno dei tuoi tour (il sito copia titolo, descrizione, punti salienti, incluso e non incluso, durata e punto d'incontro: poi correggi quello che serve). La riga *Tariffa:* in «In pratica» resta da compilare.
 - **Pagine**: a sinistra l'elenco, al centro la pagina da riempire. Scrivi direttamente nelle caselle e tocca il riquadro tratteggiato per scegliere una foto dalla libreria (o caricarne una). Le disposizioni sono: copertina, testo con immagine a destra o a sinistra, solo testo, tre immagini con testo, due colonne di testo (per esempio incluso e non incluso). Puoi aggiungere, spostare, duplicare ed eliminare pagine.
-- **Testo**: gli elenchi si fanno con una riga che comincia con «- »; una riga vuota separa i paragrafi. Se un testo è troppo lungo, nel PDF diventa più piccolo e, se non basta, viene tagliato: dopo **Salva** il sito te lo segnala.
+- **Testo**: gli elenchi si fanno con una riga che comincia con «- »; una riga vuota separa i paragrafi. Per il **grassetto** e il *corsivo* seleziona le parole e premi **G** o **C** sopra la pagina (il sito scrive gli asterischi: `**così**` e `*così*`; nel PDF diventano grassetto e corsivo; i due insieme non si possono). Il testo sta sempre al centro della casella, in verticale. Se un testo è troppo lungo, nel PDF diventa più piccolo e, se non basta, viene tagliato: dopo **Salva** il sito te lo segnala.
 - **Anteprima PDF** apre il PDF vero in una nuova scheda; **Scarica il PDF** lo salva sul computer. Il disegno nel pannello è indicativo, l'anteprima è quella che conta.
 - Le foto devono essere **JPEG o PNG** (quelle caricate dal pannello lo sono sempre).
 

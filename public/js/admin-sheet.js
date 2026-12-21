@@ -146,6 +146,23 @@
     }).catch(function (e) { pickStatus.textContent = e.message; ev.target.value = ''; });
   });
 
+  // ───── grassetto e corsivo: si racchiude il testo scelto tra asterischi ─────
+  var lastField = null;
+  slide.addEventListener('focusin', function (e) { if (e.target.tagName === 'TEXTAREA') lastField = e.target; });
+  root.querySelectorAll('[data-fmt]').forEach(function (b) {
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); }); // non fa perdere la selezione
+    b.addEventListener('click', function () {
+      var t = lastField && document.body.contains(lastField) ? lastField : null;
+      if (!t) { statusEl.textContent = 'Clicca prima nella casella di testo, poi seleziona le parole.'; return; }
+      var m = b.getAttribute('data-fmt'), a = t.selectionStart, z = t.selectionEnd, v = t.value, sel = v.slice(a, z);
+      if (/\s$|^\s/.test(sel)) { var lead = sel.length - sel.trimStart().length, trail = sel.length - sel.trimEnd().length; a += lead; z -= trail; sel = v.slice(a, z); }
+      t.value = v.slice(0, a) + m + sel + m + v.slice(z);
+      var pos = sel ? z + 2 * m.length : a + m.length;
+      t.focus(); t.setSelectionRange(sel ? a + m.length : pos, sel ? z + m.length : pos);
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  });
+
   // ───── pagine ─────
   $('[data-add]').addEventListener('click', function () {
     if (D.pages.length >= D.maxPages) { statusEl.textContent = 'Il massimo è ' + D.maxPages + ' pagine.'; return; }

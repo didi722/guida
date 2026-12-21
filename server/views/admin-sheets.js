@@ -62,8 +62,9 @@ export function sheetEditorPage(ctx, { sheet, media, flash = '' }) {
     <section class="sheet-stage">
       <div class="sheet-tools"><label class="field"><span class="label">Disposizione di questa pagina</span><select data-layout>${Object.entries(LAYOUTS).map(([k, l]) => html`<option value="${k}">${l.label}</option>`)}</select></label>
         <div class="btn-row"><button class="btn btn-sm btn-outline" type="button" data-up>↑ Su</button><button class="btn btn-sm btn-outline" type="button" data-down>↓ Giù</button><button class="btn btn-sm btn-outline" type="button" data-dup>Duplica</button><button class="btn btn-sm btn-link-danger" type="button" data-del>Elimina</button></div></div>
+      <div class="sheet-fmt" role="toolbar" aria-label="Formato del testo"><button class="btn btn-sm btn-outline" type="button" data-fmt="**" title="Grassetto: seleziona il testo e premi (scrive **così**)"><strong>G</strong> Grassetto</button><button class="btn btn-sm btn-outline" type="button" data-fmt="*" title="Corsivo: seleziona il testo e premi (scrive *così*)"><em>C</em> Corsivo</button><span class="small muted">Seleziona una parte del testo e premi il pulsante.</span></div>
       <div class="sheet-slide" data-slide></div>
-      <p class="small muted">Scrivi direttamente nelle caselle. Negli elenchi, comincia la riga con «- ». Una riga vuota separa i paragrafi. Se un testo è troppo lungo, nel PDF diventa più piccolo; se non basta, viene tagliato: dopo il salvataggio te lo segnalo. Il disegno qui è indicativo: guarda l’<strong>Anteprima PDF</strong>.</p>
+      <p class="small muted">Scrivi direttamente nelle caselle. Negli elenchi, comincia la riga con «- ». Grassetto e corsivo si vedono solo nel PDF: qui compaiono gli asterischi (**così** o *così*). Una riga vuota separa i paragrafi. Se un testo è troppo lungo, nel PDF diventa più piccolo; se non basta, viene tagliato: dopo il salvataggio te lo segnalo. Il disegno qui è indicativo: guarda l’<strong>Anteprima PDF</strong>.</p>
     </section>
   </div>
   <dialog class="sheet-picker" data-picker>
