@@ -13,22 +13,22 @@ const CW = SLIDE.w - SLIDE.m * 2;
 /** Dove stanno titolo e riquadri di ogni disposizione: x, y, larghezza, altezza. */
 export function boxesOf(layout) {
   const m = SLIDE.m;
-  const bodyY = TOP + 50;
+  const bodyY = TOP + 76;
   const bodyH = BOTTOM - bodyY;
   switch (layout) {
     case 'cover': return { title: [m, TOP + 60, 410, 150], subtitle: [m, TOP + 220, 410, 110], images: [[500, TOP - 10, SLIDE.w - m - 500, BOTTOM - TOP + 10]] };
-    case 'text-image': return { title: [m, TOP, CW, 42], text: [m, bodyY, 500, bodyH], images: [[570, bodyY, SLIDE.w - m - 570, bodyH]] };
-    case 'image-text': return { title: [m, TOP, CW, 42], text: [m + 380, bodyY, CW - 380, bodyH], images: [[m, bodyY, 350, bodyH]] };
-    case 'text': return { title: [m, TOP, CW, 42], text: [m, bodyY, CW, bodyH], images: [] };
+    case 'text-image': return { title: [m, TOP, CW, 46], text: [m, bodyY, 500, bodyH], images: [[570, bodyY, SLIDE.w - m - 570, bodyH]] };
+    case 'image-text': return { title: [m, TOP, CW, 46], text: [m + 380, bodyY, CW - 380, bodyH], images: [[m, bodyY, 350, bodyH]] };
+    case 'text': return { title: [m, TOP, CW, 46], text: [m, bodyY, CW, bodyH], images: [] };
     case 'gallery': {
       const w = (CW - 32) / 3;
-      return { title: [m, TOP, CW, 42], text: [m, bodyY + 232, CW, bodyH - 232], images: [0, 1, 2].map((i) => [m + i * (w + 16), bodyY, w, 216]) };
+      return { title: [m, TOP, CW, 46], text: [m, bodyY + 222, CW, bodyH - 222], images: [0, 1, 2].map((i) => [m + i * (w + 16), bodyY, w, 206]) };
     }
     case 'two-columns': {
       const w = (CW - 32) / 2;
-      return { title: [m, TOP, CW, 42], head1: [m, bodyY, w, 24], text: [m, bodyY + 30, w, bodyH - 30], head2: [m + w + 32, bodyY, w, 24], text2: [m + w + 32, bodyY + 30, w, bodyH - 30], images: [] };
+      return { title: [m, TOP, CW, 46], head1: [m, bodyY, w, 24], text: [m, bodyY + 38, w, bodyH - 38], head2: [m + w + 32, bodyY, w, 24], text2: [m + w + 32, bodyY + 38, w, bodyH - 38], images: [] };
     }
-    default: return { title: [m, TOP, CW, 42], images: [] };
+    default: return { title: [m, TOP, CW, 46], images: [] };
   }
 }
 
@@ -151,7 +151,7 @@ export async function renderSheetPdf(app, sheet) {
       if (!drawText(doc, page.subtitle, box.subtitle, { max: 19, min: 11 })) warnings.push(`${at}: il sottotitolo è troppo lungo e viene tagliato.`);
     } else {
       drawHeading(doc, page.title, box.title, { max: 28, min: 16 });
-      doc.moveTo(SLIDE.m, TOP + 40).lineTo(SLIDE.m + 60, TOP + 40).lineWidth(2).strokeColor(C.gold).stroke();
+      doc.moveTo(SLIDE.m, TOP + 48).lineTo(SLIDE.m + 60, TOP + 48).lineWidth(2).strokeColor(C.gold).stroke();
     }
     for (const f of ['head1', 'head2']) if (spec.fields.includes(f)) drawHeading(doc, page[f], box[f], { max: 16, min: 11, color: C.bronze });
     for (const f of ['text', 'text2']) if (spec.fields.includes(f) && !drawText(doc, page[f], box[f])) warnings.push(`${at}: il testo è troppo lungo e viene tagliato: accorcialo o spostalo in un'altra pagina.`);

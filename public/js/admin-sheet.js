@@ -70,7 +70,7 @@
       e.addEventListener('input', function () { p[f] = e.value; markDirty(); if (f === 'title') renderListSoft(); });
       slide.appendChild(e);
     });
-    if (p.layout !== 'cover') { var rule = el('div', 'sheet-rule'); rule.style.top = ((boxes.title[1] + boxes.title[3]) - 0.6) + '%'; rule.style.left = boxes.title[0] + '%'; slide.appendChild(rule); }
+    if (p.layout !== 'cover') { var rule = el('div', 'sheet-rule'); rule.style.top = ((boxes.title[1] + boxes.title[3]) + 0.2) + '%'; rule.style.left = boxes.title[0] + '%'; slide.appendChild(rule); }
     (boxes.images || []).forEach(function (box, k) {
       var b = el('button', 'sheet-img', { type: 'button', 'aria-label': 'Scegli un’immagine' });
       place(b, box);
