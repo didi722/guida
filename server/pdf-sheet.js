@@ -62,7 +62,7 @@ function measure(doc, blocks, size, w) {
 }
 
 /** Scrive un testo in un riquadro con il corpo più grande che ci sta (da `max` a `min`). @returns {boolean} false se non ci sta nemmeno al minimo (viene tagliato). */
-function drawText(doc, text, [x, y, w, h], { max = 17, min = 9 } = {}) {
+function drawText(doc, text, [x, y, w, h], { max = 17, min = 9, center = false } = {}) {
   const blocks = blocksOf(text);
   if (!blocks.length) return true;
   let size = max;
@@ -76,7 +76,8 @@ function drawText(doc, text, [x, y, w, h], { max = 17, min = 9 } = {}) {
   doc.save();
   doc.rect(x, y, w, h + 2).clip();
   doc.fillColor(C.text).font('R').fontSize(size);
-  let cy = y;
+  // un solo paragrafo: sta al centro della casella, in verticale
+  let cy = center && fits && blocks.length === 1 && blocks[0].type === 'p' ? y + (h - measure(doc, blocks, size, w)) / 2 : y;
   blocks.forEach((b, i) => {
     const indent = b.type === 'li' ? size * 1.1 : 0;
     if (b.type === 'li') doc.fillColor(C.bronze).text('•', x, cy, { width: indent, lineBreak: false }).fillColor(C.text);
@@ -159,7 +160,7 @@ export async function renderSheetPdf(app, sheet) {
       doc.moveTo(SLIDE.m, TOP + 48).lineTo(SLIDE.m + 60, TOP + 48).lineWidth(2).strokeColor(C.gold).stroke();
     }
     for (const f of ['head1', 'head2']) if (spec.fields.includes(f)) drawHeading(doc, page[f], box[f], { max: 16, min: 11, color: C.bronze });
-    for (const f of ['text', 'text2']) if (spec.fields.includes(f) && !drawText(doc, page[f], box[f])) warnings.push(`${at}: il testo è troppo lungo e viene tagliato: accorcialo o spostalo in un'altra pagina.`);
+    for (const f of ['text', 'text2']) if (spec.fields.includes(f) && !drawText(doc, page[f], box[f], { center: true })) warnings.push(`${at}: il testo è troppo lungo e viene tagliato: accorcialo o spostalo in un'altra pagina.`);
     const missing = page.images.filter((n) => !n).length;
     if (missing) warnings.push(`${at}: ${missing === 1 ? 'manca un\'immagine' : `mancano ${missing} immagini`}.`);
     page.images.forEach((name, k) => {
