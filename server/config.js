@@ -243,6 +243,7 @@ export function createConfig(overrides = {}) {
       nature: e.INVOICE_NATURE ?? ((e.INVOICE_REGIME || 'RF19') === 'RF19' || num(e.INVOICE_VAT_RATE, 22) === 0 ? 'N2.2' : ''),
       vatIncluded: { b2c: bool(e.INVOICE_PRICES_INCLUDE_VAT_B2C, true), b2b: bool(e.INVOICE_PRICES_INCLUDE_VAT_B2B, false) }, // i prezzi pubblici comprendono l'IVA? (conta solo con IVA > 0)
       bollo: e.INVOICE_BOLLO === 'never' ? 'never' : 'auto',
+      bolloCharge: e.INVOICE_BOLLO_CHARGE === 'client' ? 'client' : 'absorb', // chi paga i 2 €: absorb = li assorbi tu (indicati in fattura ma non addebitati); client = li addebiti al cliente che deve ancora pagare
       contributionPercent: num(e.INVOICE_CONTRIBUTION_PERCENT, 0), // rivalsa INPS (TC22) proposta nelle fatture a imprese
       withholdingPercent: num(e.INVOICE_WITHHOLDING_PERCENT, 0), // ritenuta d'acconto proposta nelle fatture a imprese italiane
       withholdingCause: e.INVOICE_WITHHOLDING_CAUSE || 'A',
