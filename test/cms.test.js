@@ -711,6 +711,27 @@ test('agenda: un tour preso fuori dal sito (email, di persona) toglie le ore dal
     assert.equal(s.app.db.prepare('SELECT COUNT(*) n FROM blocks').get().n, n);
     assert.equal(loc(await anon('/admin/agenda/private', form({ title: 'x', from: iso(10), allDay: '1' }))), '/admin/login');
 
+    // modificare un impegno: pulsante in agenda, pagina con i dati già compilati, salvataggio (un giorno o tutta la serie)
+    assert.match(page, new RegExp(`/admin/agenda/block/${rows[0].id}/edit`));
+    const editPage = await admin(`/admin/agenda/block/${rows[2].id}/edit`);
+    assert.equal(editPage.status, 200);
+    const editHtml = await editPage.text();
+    assert.match(editHtml, /value="Tour privato, famiglia Rossi"/);
+    assert.match(editHtml, /Applica titolo, orari e note anche agli altri 2 giorni/);
+    assert.equal(loc(await admin(`/admin/agenda/block/${rows[2].id}/edit`, form({ title: 'Cambiato', date: iso(2), start: '14:00', end: '16:00', details: 'nuove note' }))).includes('ok=privateSaved'), true);
+    const one = s.app.db.prepare('SELECT * FROM blocks WHERE id = ?').get(rows[2].id);
+    assert.deepEqual([one.title, one.note, one.start_time, one.end_time, one.details], ['Cambiato', 'Cambiato', '14:00', '16:00', 'nuove note']);
+    assert.equal(s.app.db.prepare('SELECT title FROM blocks WHERE id = ?').get(rows[1].id).title, 'Tour privato, famiglia Rossi', 'gli altri giorni restano com’erano');
+    assert.deepEqual(await slots(iso(2)), ['09:30'], 'le ore tolte seguono la modifica');
+    const badEdit = await admin(`/admin/agenda/block/${rows[2].id}/edit`, form({ title: '', date: iso(2), start: '14:00', end: '16:00' }));
+    assert.equal(badEdit.status, 400);
+    assert.match(await badEdit.text(), /non è stato salvato nulla/);
+    assert.equal(s.app.db.prepare('SELECT title FROM blocks WHERE id = ?').get(rows[2].id).title, 'Cambiato');
+    await admin(`/admin/agenda/block/${rows[0].id}/edit`, form({ title: 'Famiglia Bianchi', date: iso(0), allDay: '1', details: '', all: '1' }));
+    assert.deepEqual(s.app.db.prepare('SELECT title, start_time, end_time FROM blocks WHERE series = ? ORDER BY date').all(rows[0].series).map((r) => [r.title, r.start_time, r.end_time]), [0, 1, 2].map(() => ['Famiglia Bianchi', '00:00', '23:59']), 'con «anche gli altri giorni» cambia tutta la serie');
+    assert.equal(loc(await anon(`/admin/agenda/block/${rows[0].id}/edit`, form({ title: 'x', date: iso(0), allDay: '1' }))), '/admin/login');
+    assert.equal((await admin('/admin/agenda/block/999999/edit')).status, 404);
+
     // toglierne uno solo, poi tutta la serie
     const mid = rows[1];
     assert.match(loc(await admin(`/admin/agenda/block/${mid.id}/delete`, form({ d: mid.date }))), /ok=privateDeleted/);

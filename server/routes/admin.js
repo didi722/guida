@@ -50,7 +50,7 @@ import { changeHistory, pendingExtension, pendingExtensions } from '../changes.j
 import { overdueInvoices } from '../invoicePayments.js';
 import { LANGS } from '../langs.js';
 import { APPT_LABEL, appointmentsBetween, leadCounts } from '../leads.js';
-import { adminLoginPage, availabilityPage, bookingDetailPage, bookingsPage, dashboardPage } from '../views/admin.js';
+import { adminLoginPage, availabilityPage, blockEditPage, bookingDetailPage, bookingsPage, dashboardPage } from '../views/admin.js';
 
 const ERR = {
   calurl: 'Inserisci un nome e un indirizzo iCal valido (https://… oppure webcal://…).',
@@ -82,7 +82,8 @@ const FLASH = {
   block: 'Blocco aggiunto.',
   unblock: 'Blocco eliminato.',
   private: 'Impegno aggiunto in agenda: quelle ore non sono più prenotabili dal sito.',
-  privateOver: 'Impegno aggiunto in agenda, ma attenzione: si sovrappone a prenotazioni già presenti (le trovi qui sotto, nei giorni indicati).',
+  privateOver: 'Impegno salvato in agenda, ma attenzione: si sovrappone a prenotazioni già presenti (le trovi qui sotto, nei giorni indicati).',
+  privateSaved: 'Impegno modificato.',
   privateDeleted: 'Impegno tolto dall’agenda: quelle ore tornano prenotabili.',
   privateBad: 'Impegno non aggiunto: controlla titolo, date e orari.',
 };
@@ -305,6 +306,39 @@ export function adminRouter(app) {
       over += db.prepare(`SELECT COUNT(*) n FROM bookings WHERE date = ? AND ${LIVE_BOOKING_SQL} AND start_time < ? AND end_time > ?`).get(date, nowIso, nowIso, end, start).n;
     }
     res.redirect(303, `/admin?v=cal&m=${from.slice(0, 7)}&d=${from}&ok=${over ? 'privateOver' : 'private'}#giorno`);
+  });
+  // modifica di un impegno fuori dal sito (titolo, giorno, orari, note); con «all» il resto si applica a tutti i giorni della serie
+  const editableBlock = (id) => db.prepare('SELECT * FROM blocks WHERE id = ?').get(id);
+  r.get('/agenda/block/:id/edit', (req, res, next) => {
+    const block = editableBlock(Number(req.params.id));
+    if (!block) return next();
+    const seriesDays = block.series ? db.prepare('SELECT COUNT(*) n FROM blocks WHERE series = ?').get(block.series).n : 1;
+    send(res, blockEditPage(ctxOf(req), { block, seriesDays }));
+  });
+  r.post('/agenda/block/:id/edit', form, (req, res, next) => {
+    const block = editableBlock(Number(req.params.id));
+    if (!block) return next();
+    const b = req.body;
+    const title = cleanText(b.title, 120);
+    const date = String(b.date ?? '');
+    const all = b.allDay === '1';
+    const start = all ? '00:00' : String(b.start ?? '');
+    const end = all ? '23:59' : String(b.end ?? '');
+    const seriesDays = block.series ? db.prepare('SELECT COUNT(*) n FROM blocks WHERE series = ?').get(block.series).n : 1;
+    if (!title || !isDate(date) || !isTime(start) || !isTime(end) || toMin(start) >= toMin(end)) {
+      return send(res, blockEditPage(ctxOf(req), { block, seriesDays, error: 'Controlla titolo, giorno e orari: non è stato salvato nulla.', values: { title: b.title ?? '', date, allDay: all, start: b.start ?? '', end: b.end ?? '', details: b.details ?? '', all: b.all } }), 400);
+    }
+    const details = cleanText(b.details, 600) || null;
+    const ids = b.all === '1' && block.series ? db.prepare('SELECT id, date FROM blocks WHERE series = ?').all(block.series).map((x) => x.id) : [block.id];
+    for (const id of ids) {
+      db.prepare('UPDATE blocks SET date = CASE WHEN id = ? THEN ? ELSE date END, start_time = ?, end_time = ?, note = ?, title = ?, details = ? WHERE id = ?').run(block.id, date, start, end, title, title, details, id);
+    }
+    const nowIso = new Date().toISOString();
+    const over = ids.reduce((n, id) => {
+      const x = editableBlock(id);
+      return n + db.prepare(`SELECT COUNT(*) n FROM bookings WHERE date = ? AND ${LIVE_BOOKING_SQL} AND start_time < ? AND end_time > ?`).get(x.date, nowIso, nowIso, x.end_time, x.start_time).n;
+    }, 0);
+    res.redirect(303, `/admin?v=cal&m=${date.slice(0, 7)}&d=${date}&ok=${over ? 'privateOver' : 'privateSaved'}#giorno`);
   });
   r.post('/agenda/block/:id/delete', form, (req, res) => {
     const id = Number(req.params.id);
