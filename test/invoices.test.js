@@ -14,7 +14,7 @@ const LATER = localToInstant('2027-01-20', '10:00'); // le prenotazioni del 12-1
 function appFor(invoice = {}, over = {}) {
   return makeApp({
     site: { vatNumber: 'IT12345678903', phone: '+39 333 1234567' },
-    invoice: { seller: { fiscalCode: SELLER_CF, firstName: 'Mario', lastName: 'Rossi', address: { street: 'Calle del Test 1', zip: '30100', city: 'Venezia', province: 'VE' } }, ...invoice },
+    invoice: { seller: { fiscalCode: SELLER_CF, firstName: 'Mario', lastName: 'Rossi', address: { street: 'Calle del Test 1', zip: '30100', city: 'Venezia', province: 'VE' } }, bolloCharge: 'client', ...invoice },
     ...over,
   });
 }
@@ -634,4 +634,12 @@ test('validazione più severa: IBAN, PEC, codice fiscale estero, Regno Unito, na
   assert.match(configProblems(appFor({ iban: 'IT00' }).cfg).join(' '), /IBAN/);
   assert.deepEqual(configProblems(appFor({ iban: 'IT60X0542811101000000123456' }).cfg), []);
   assert.match(configProblems(appFor({ nature: 'N4.7' }).cfg).join(' '), /natura/);
+});
+
+test('bollo: di base lo assorbi tu (indicato in fattura, non addebitato); con «lo addebito al cliente» la spunta parte accesa', () => {
+  const manual = (app) => invoiceDetail(app, createManualDraft(app, LATER).id).options.bolloCharged;
+  assert.equal(manual(appFor({ bolloCharge: 'absorb' })), false, 'fattura manuale: spunta spenta');
+  assert.equal(manual(appFor({ bolloCharge: 'client' })), true, 'fattura manuale: spunta accesa');
+  const def = makeApp({ invoice: { seller: { fiscalCode: SELLER_CF, firstName: 'Mario', lastName: 'Rossi', address: { street: 'Calle del Test 1', zip: '30100', city: 'Venezia', province: 'VE' } } } });
+  assert.equal(manual(def), false, 'senza impostazione: lo assorbi tu');
 });

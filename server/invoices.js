@@ -367,7 +367,7 @@ function defaultOptions(s, buyer, sources, issueDate) {
   const italianBusiness = company && String(buyer.country).toUpperCase() === 'IT' && !!buyer.vat;
   return {
     vatIncluded,
-    bolloCharged: unpaid, // se il cliente deve ancora pagare, il bollo gli si addebita; se ha già pagato il prezzo concordato lo assorbi tu
+    bolloCharged: s.bolloCharge === 'client' && unpaid, // di base lo assorbi tu; con l'impostazione «lo addebito al cliente» gli si addebita solo se deve ancora pagare (se ha già pagato il prezzo concordato lo assorbi comunque)
     contributionPercent: company && unpaid && !vatIncluded ? s.contributionPercent : 0,
     withholdingPercent: italianBusiness && unpaid ? s.withholdingPercent : 0,
     notes: '',
@@ -424,7 +424,7 @@ export function createManualDraft(app, nowMs = Date.now()) {
   const today = nowRome(nowMs).date;
   const now = new Date(nowMs).toISOString();
   const buyer = { ...buyerFromPerson('', '', 'it'), country: 'IT' };
-  const options = { vatIncluded: s.vatBp > 0 && s.vatIncluded.b2c, bolloCharged: true, contributionPercent: 0, withholdingPercent: 0, notes: '', dueDate: null, hint: null, attempt: 0 };
+  const options = { vatIncluded: s.vatBp > 0 && s.vatIncluded.b2c, bolloCharged: s.bolloCharge === 'client', contributionPercent: 0, withholdingPercent: 0, notes: '', dueDate: null, hint: null, attempt: 0 };
   const id = Number(db.prepare(`INSERT INTO invoices(status, doc_type, issue_date, buyer_json, options_json, currency, created_at, updated_at) VALUES('draft', 'TD01', ?, ?, ?, 'EUR', ?, ?)`).run(today, JSON.stringify(buyer), JSON.stringify(options), now, now).lastInsertRowid);
   return getInvoice(db, id);
 }

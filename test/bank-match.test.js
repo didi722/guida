@@ -96,7 +96,7 @@ test('numeri di fattura citati nei testi: con barra o trattino, più d’uno, ma
 
 // ───────────── abbinamento ─────────────
 function appFor() {
-  return makeApp({ site: { vatNumber: 'IT12345678903', phone: '+39 333 1234567' }, invoice: { seller: { fiscalCode: 'RSSMRA80A01H501U', firstName: 'Mario', lastName: 'Rossi', address: { street: 'Calle del Test 1', zip: '30100', city: 'Venezia', province: 'VE' } } } });
+  return makeApp({ site: { vatNumber: 'IT12345678903', phone: '+39 333 1234567' }, invoice: { seller: { fiscalCode: 'RSSMRA80A01H501U', firstName: 'Mario', lastName: 'Rossi', address: { street: 'Calle del Test 1', zip: '30100', city: 'Venezia', province: 'VE' } }, bolloCharge: 'client' } });
 }
 let slot = 0;
 function invoiceFor(app, acct, pax) {

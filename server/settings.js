@@ -294,6 +294,7 @@ export const SECTIONS = [
       { key: 'invoice.vatIncluded.b2c', type: 'bool', label: 'Prezzi ai privati comprensivi di IVA', hint: 'conta solo se l’IVA è maggiore di zero' },
       { key: 'invoice.vatIncluded.b2b', type: 'bool', label: 'Tariffe ai partner comprensive di IVA', hint: 'conta solo se l’IVA è maggiore di zero' },
       { key: 'invoice.bollo', type: 'select', options: [['auto', 'Automatico: 2 € sulle operazioni senza IVA oltre 77,47 €'], ['never', 'Mai']], label: 'Bollo virtuale' },
+      { key: 'invoice.bolloCharge', type: 'select', options: [['absorb', 'Lo assorbo io (indicato in fattura, non addebitato)'], ['client', 'Lo addebito al cliente (se deve ancora pagare)']], label: 'Bollo: chi lo paga', hint: 'è la spunta di partenza nelle bozze di fattura: si può sempre cambiare fattura per fattura. Conta solo se il bollo è automatico' },
       { key: 'invoice.contributionPercent', type: 'pct', min: 0, max: 10, unit: '%', label: 'Rivalsa INPS', hint: '0 = nessuna; proposta nelle fatture alle imprese' },
       { key: 'invoice.withholdingPercent', type: 'pct', min: 0, max: 30, unit: '%', label: 'Ritenuta d’acconto', hint: '0 = nessuna; proposta nelle fatture alle imprese italiane' },
       { key: 'invoice.withholdingCause', type: 'upper', max: 2, pattern: /^[A-Z]{1,2}$/, error: 'Causale non valida (es. A).', label: 'Causale della ritenuta', hint: 'A = lavoro autonomo' },

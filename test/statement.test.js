@@ -18,7 +18,7 @@ const TODAY = localToInstant('2027-02-03', '10:00');
 const SELLER_CF = 'RSSMRA80A01H501U';
 
 function appFor() {
-  return makeApp({ site: { vatNumber: 'IT12345678903', phone: '+39 333 1234567' }, invoice: { seller: { fiscalCode: SELLER_CF, firstName: 'Mario', lastName: 'Rossi', address: { street: 'Calle del Test 1', zip: '30100', city: 'Venezia', province: 'VE' } } } });
+  return makeApp({ site: { vatNumber: 'IT12345678903', phone: '+39 333 1234567' }, invoice: { seller: { fiscalCode: SELLER_CF, firstName: 'Mario', lastName: 'Rossi', address: { street: 'Calle del Test 1', zip: '30100', city: 'Venezia', province: 'VE' } }, bolloCharge: 'client' } });
 }
 const buyer = (acct) => ({ kind: 'company', name: acct.company, country: 'IT', vat: '01234567897', sdiCode: 'ABC1234', address: 'Via Roma 1', zip: '30100', city: 'Venezia', province: 'VE', email: acct.email, lang: 'it' });
 
