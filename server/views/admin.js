@@ -123,10 +123,34 @@ function blockRow(b) {
     <span class="agenda-time">${allDay(b) ? html`<strong>Tutto</strong><small>il giorno</small>` : html`<strong>${b.start_time}</strong><small>${b.end_time}</small>`}</span>
     <span class="agenda-main"><strong>${label}</strong><small>${b.blockKind === 'private' ? 'Tour privato fuori dal sito' : 'Impegno esterno'}${b.details ? ' · ' + b.details : ''}</small></span>
     <span class="agenda-state"><span class="chip">Non prenotabile</span>
+      <a class="btn btn-outline btn-sm" href="/admin/agenda/block/${b.id}/edit">Modifica</a>
       <form method="post" action="/admin/agenda/block/${b.id}/delete" class="inline-form" data-confirm="Togliere questo impegno dall’agenda? Quelle ore torneranno prenotabili."><input type="hidden" name="d" value="${b.date}"><button class="btn btn-outline btn-sm" type="submit">Elimina</button></form>
       ${b.series ? html`<form method="post" action="/admin/agenda/block/${b.id}/delete" class="inline-form" data-confirm="Togliere dall’agenda tutti i giorni di questo impegno?"><input type="hidden" name="all" value="1"><input type="hidden" name="d" value="${b.date}"><button class="btn btn-outline btn-sm" type="submit">Elimina tutti i giorni</button></form>` : ''}</span>
   </div>`;
 }
+/** Modifica di un impegno fuori dal sito: titolo, giorno, orari e note. Se fa parte di una serie di giorni si può cambiare tutta la serie. */
+export function blockEditPage(ctx, { block: b, seriesDays, error = '', values: v = {} }) {
+  const all = v.allDay ?? allDay(b);
+  const val = (k, d) => v[k] ?? d;
+  const body = html`
+<p><a href="/admin?v=cal&amp;m=${b.date.slice(0, 7)}&amp;d=${b.date}#giorno">← Torna all’agenda</a></p>
+<form class="card pad form" method="post" action="/admin/agenda/block/${b.id}/edit">
+  ${error ? html`<p class="field-error">${error}</p>` : ''}
+  <p class="muted">Cambia quello che hai sbagliato: le ore tolte alle disponibilità si aggiornano subito.</p>
+  <label class="field"><span class="label">Cosa è</span><input name="title" required maxlength="120" value="${val('title', b.title || b.note || '')}"></label>
+  <label class="field"><span class="label">Giorno</span><input type="date" name="date" required value="${val('date', b.date)}"></label>
+  <label class="check"><input type="checkbox" name="allDay" value="1" data-allday ${all ? raw('checked') : ''}> Tutto il giorno</label>
+  <div class="form-grid" data-times hidden>
+    <label class="field"><span class="label">Dalle</span><input type="time" name="start" value="${val('start', all ? '09:00' : b.start_time)}"></label>
+    <label class="field"><span class="label">Alle</span><input type="time" name="end" value="${val('end', all ? '13:00' : b.end_time)}"></label>
+  </div>
+  <label class="field"><span class="label">Note <em>(facoltativo)</em></span><textarea name="details" rows="3" maxlength="600">${val('details', b.details ?? '')}</textarea></label>
+  ${b.series && seriesDays > 1 ? html`<label class="check"><input type="checkbox" name="all" value="1" ${v.all === '1' ? raw('checked') : ''}> Applica titolo, orari e note anche agli altri ${seriesDays - 1} giorni di questo impegno <em>(il giorno si cambia solo per questo)</em></label>` : ''}
+  <div class="btn-row"><button class="btn btn-gold" type="submit">Salva le modifiche</button> <a class="btn btn-outline" href="/admin?v=cal&amp;m=${b.date.slice(0, 7)}&amp;d=${b.date}#giorno">Annulla</a></div>
+</form>`;
+  return adminLayout(ctx, { title: 'Modifica impegno', active: '/admin', body, scripts: `<script src="/js/admin-agenda.js?v=${ctx.app.assetVersion}" defer></script>` });
+}
+
 /** Un appuntamento commerciale (visita in azienda, videochiamata…): porta alla scheda del contatto. */
 function salesRow(a) {
   return html`<a class="agenda-item agenda-sales" href="/admin/leads/${a.lead_id}">
