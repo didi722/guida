@@ -178,6 +178,13 @@ test('elenco: schede per stato con i numeri, filtri e ricerca, azioni sui selezi
     assert.equal(loc(prio), '/admin/leads?ok=bulkPriority&n=1');
     assert.match(await text(await s.admin(loc(prio))), /Priorità cambiata per 1 contatto\./);
     assert.equal(L.getLead(s.app.db, a.id).priority, 3);
+    // sposta il richiamo di tutti i selezionati (da oggi), senza toccare chi non è selezionato
+    const snoozeAll = await s.admin('/admin/leads/bulk', formPairs([['ids', a.id], ['ids', b.id], ['action', 'set-snooze'], ['snooze', '7']]));
+    assert.equal(loc(snoozeAll), '/admin/leads?ok=bulkSnooze&n=2');
+    assert.match(await text(await s.admin(loc(snoozeAll))), /Richiamo spostato per 2 contatti\./);
+    assert.deepEqual([a.id, b.id].map((id) => L.getLead(s.app.db, id).next_action_on), [addDays(today(), 7), addDays(today(), 7)]);
+    assert.match(loc(await s.admin('/admin/leads/bulk', formPairs([['ids', a.id], ['action', 'set-snooze'], ['snooze', '']]))), /err=nosnooze$/, 'senza scelta non cambia nulla');
+    assert.equal(L.getLead(s.app.db, a.id).next_action_on, addDays(today(), 7));
     const evil = await s.admin('/admin/leads/bulk', formPairs([['ids', a.id], ['action', 'set-status'], ['status', 'lost'], ['return', 'https://evil.example/']]));
     assert.equal(loc(evil), '/admin/leads?ok=bulkStatus&n=1', 'il ritorno accetta solo una query locale');
     const del = await s.admin('/admin/leads/bulk', formPairs([['ids', a.id], ['ids', b.id], ['action', 'delete']]));

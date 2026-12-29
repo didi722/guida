@@ -1067,6 +1067,8 @@ Una volta inviata finisce nel **Registro**, il contatto passa a *Contattata* e i
 
 **Contatti con una presentazione in coda.** Finché una email di presentazione o un sollecito è **in coda**, il contatto **non risulta più «Da contattare»**: esce da *Da contattare per primi* (in *Oggi*) e nell'elenco e nella scheda porta la pastiglia **Email in coda**. Quando l'email parte il contatto diventa *Contattata*; se la annulli torna *Da contattare*.
 
+**Spostare il richiamo a più agenzie insieme**: nell'elenco *Contatti*, seleziona le agenzie (per esempio quelle da richiamare per telefono dopo il sollecito), scegli **Sposta il richiamo…** (fra 3 giorni, 1 settimana, 2 settimane, 1 mese) e premi **Applica**: il richiamo di tutte si sposta di quel tanto, contando da oggi, come il tasto *+3 g* di ciascuna.
+
 **Da sollecitare.** Sono le agenzie *Contattate* da almeno i giorni scelti in *Modelli › Impostazioni › Giorni prima del sollecito* (di base 7), senza risposta, con un indirizzo a cui scrivere, senza email in coda e senza un sollecito già mandato (ne parte uno solo). Le vedi subito in **Oggi** (il riquadro *Da sollecitare* e l'elenco, con *Scrivi il sollecito*) e nell'elenco Contatti con la scheda **Da sollecitare**: selezionale e usa *Scrivi il sollecito ai selezionati*.
 
 **Chi ha un sollecito in coda non si richiama.** Un'agenzia con una presentazione o un sollecito **in coda** esce da *Da richiamare* (in *Oggi*, nel numero e nel filtro): l'email parte da sola. Se l'email parte o la annulli, l'agenzia torna nell'elenco. Nell'elenco *Contatti* la riga non è più rossa e porta la pastiglia *Email in coda*.
