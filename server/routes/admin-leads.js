@@ -41,6 +41,7 @@ const FLASH = {
   deleted: 'Contatto cancellato.',
   bulkStatus: (q) => `Stato cambiato per ${q.n} ${Number(q.n) === 1 ? 'contatto' : 'contatti'}.`,
   bulkPriority: (q) => `Priorità cambiata per ${q.n} ${Number(q.n) === 1 ? 'contatto' : 'contatti'}.`,
+  bulkSnooze: (q) => `Richiamo spostato per ${q.n} ${Number(q.n) === 1 ? 'contatto' : 'contatti'}.`,
   bulkDeleted: (q) => `${q.n} ${Number(q.n) === 1 ? 'contatto cancellato' : 'contatti cancellati'}.`,
   invitelink: 'Collegamento pronto: copialo qui sotto. Non ho mandato nessuna email.',
   registered: (q) => `${q.n} ${Number(q.n) === 1 ? 'agenzia portata' : 'agenzie portate'} tra i contatti.`,
@@ -58,6 +59,7 @@ const ERR = {
   name: 'Scrivi il nome del referente (o almeno la sua email).',
   kind: 'Scegli che cosa è successo.',
   none: 'Non hai selezionato nessun contatto.',
+  nosnooze: 'Scegli di quanto spostare il richiamo.',
   nomail: 'Non c’è un indirizzo a cui scrivere (o il contatto non vuole email): aggiungi un indirizzo, oppure riabilitalo.',
   'invite-email': 'Per invitare serve un indirizzo email: aggiungilo all’agenzia o a un referente.',
   'invite-exists': 'Questa agenzia ha già un profilo sul sito: l’ho agganciato qui sopra.',
@@ -209,6 +211,12 @@ export function adminLeadsRouter(app) {
     if (action === 'set-priority' && PRIORITY_LABEL[req.body.priority]) {
       for (const id of ids) n += db.prepare('UPDATE leads SET priority = ? WHERE id = ?').run(Number(req.body.priority), id).changes;
       return res.redirect(303, `/admin/leads${ret}${ret ? '&' : '?'}ok=bulkPriority&n=${n}`);
+    }
+    if (action === 'set-snooze') {
+      const days = int(req.body.snooze);
+      if (!(days > 0)) return res.redirect(303, `/admin/leads${ret}${ret ? '&' : '?'}err=nosnooze`);
+      for (const id of ids) if (snooze(db, id, days)) n++;
+      return res.redirect(303, `/admin/leads${ret}${ret ? '&' : '?'}ok=bulkSnooze&n=${n}`);
     }
     if (action === 'delete') {
       for (const id of ids) if (deleteLead(db, id)) n++;
