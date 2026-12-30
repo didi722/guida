@@ -56,8 +56,8 @@ test('pannello: la ricerca è nelle pagine giuste, con la CSP aperta solo lì; i
     const csp = async (url, jar = s.admin) => (await jar(url)).headers.get('content-security-policy') ?? '';
     for (const url of ['/admin/media', '/admin/tours/new', '/admin/blog/new', '/admin/sheets']) {
       const c = await csp(url);
-      assert.match(c, /img-src [^;]*https:\/\/upload\.wikimedia\.org[^;]*https:\/\/images\.metmuseum\.org[^;]*https:\/\/www\.artic\.edu/, url);
-      assert.match(c, /connect-src [^;]*https:\/\/commons\.wikimedia\.org[^;]*https:\/\/collectionapi\.metmuseum\.org[^;]*https:\/\/api\.artic\.edu/, url);
+      assert.match(c, /img-src [^;]*https:\/\/upload\.wikimedia\.org[^;]*https:\/\/thumb\.wikimedia\.org[^;]*https:\/\/images\.metmuseum\.org[^;]*https:\/\/www\.artic\.edu/, url);
+      assert.match(c, /connect-src [^;]*https:\/\/commons\.wikimedia\.org[^;]*https:\/\/thumb\.wikimedia\.org[^;]*https:\/\/collectionapi\.metmuseum\.org[^;]*https:\/\/api\.artic\.edu/, url);
     }
     for (const url of ['/admin', '/admin/partners', '/it/faq']) {
       assert.doesNotMatch(await csp(url), /wikimedia|metmuseum|artic\.edu/, url);
