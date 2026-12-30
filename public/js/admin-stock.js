@@ -50,7 +50,14 @@
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'stock-item'; b.title = it.credit;
         var img = document.createElement('img');
-        img.src = '/admin/media/stock/img?u=' + encodeURIComponent(it.thumb); img.alt = ''; img.loading = 'lazy';
+        var thumbUrl = '/admin/media/stock/img?u=' + encodeURIComponent(it.thumb);
+        img.addEventListener('error', function () { // anteprima non arrivata: si legge il motivo e lo si mostra una volta sola
+          if (status.dataset.thumbErr) return;
+          status.dataset.thumbErr = '1';
+          fetch(thumbUrl, { credentials: 'same-origin' }).then(function (r) { return r.ok ? 'Anteprima non caricata.' : r.text(); })
+            .then(function (t) { status.textContent = 'Alcune anteprime non si caricano: ' + t; });
+        });
+        img.src = thumbUrl; img.alt = ''; img.loading = 'lazy';
         var cap = document.createElement('span'); cap.className = 'small';
         cap.textContent = (it.title || 'Senza titolo') + ' · ' + it.license; // sempre come testo: i dati arrivano da altri siti
         b.appendChild(img); b.appendChild(cap);
@@ -62,7 +69,7 @@
       if (busy) return;
       var text = q.value.trim();
       if (text.length < 2) { status.textContent = 'Scrivi almeno due lettere da cercare.'; return; }
-      busy = true; if (!next) { page = 0; results.textContent = ''; } more.hidden = true;
+      busy = true; delete status.dataset.thumbErr; if (!next) { page = 0; results.textContent = ''; } more.hidden = true;
       status.textContent = 'Cerco…';
       fetch('/admin/media/stock/search?src=' + encodeURIComponent(src.value) + '&q=' + encodeURIComponent(text) + '&page=' + page, { credentials: 'same-origin' })
         .then(function (res) { return res.json().then(function (j) { if (!res.ok || !j.ok) throw new Error(j.error || 'Ricerca non riuscita.'); return j; }); })
