@@ -1,4 +1,4 @@
-// Immagini libere (Wikimedia Commons, Met, Art Institute): ricerca, scaricamento sicuro, crediti sul sito e nelle schede PDF.
+// Immagini libere (Wikimedia Commons, Met, Art Institute): la ricerca parte dal browser; qui si provano la CSP, i crediti e le schede PDF.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -7,7 +7,6 @@ import path from 'node:path';
 import { createApp } from '../server/app.js';
 import { createConfig, ROOT } from '../server/config.js';
 import { openDb } from '../server/db.js';
-import { createStock, plain, StockError } from '../server/stock.js';
 import { renderSheetPdf } from '../server/pdf-sheet.js';
 import { HAS_PDFTOTEXT, pdfText } from './helpers.js';
 
@@ -19,96 +18,6 @@ const JPEG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQ
 const du = `data:image/jpeg;base64,${JPEG.toString('base64')}`;
 const form = (obj) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(Object.entries(obj)).toString() });
 const loc = (res) => res.headers.get('location');
-
-const COMMONS = { query: { pages: {
-  1: { title: 'File:Rialto Bridge.jpg', index: 1, imageinfo: [{ url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Rialto_Bridge.jpg', width: 4000, thumburl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Rialto_Bridge.jpg/330px-Rialto_Bridge.jpg', extmetadata: { ObjectName: { value: 'Rialto <i>Bridge</i>' }, Artist: { value: '<a href="//x">Mario &amp; Rossi</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] },
-  2: { title: 'File:Old map.jpg', index: 2, imageinfo: [{ url: 'https://upload.wikimedia.org/wikipedia/commons/c/cd/Old_map.jpg', width: 900, thumburl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Old_map.jpg/330px-Old_map.jpg', extmetadata: { LicenseShortName: { value: 'Public domain' } } }] },
-} }, continue: { gsroffset: 20 } };
-const MET_SEARCH = { total: 30, objectIDs: [11, 12] };
-const MET_OBJ = { 11: { objectID: 11, isPublicDomain: true, title: 'Venice, Grand Canal', artistDisplayName: 'Canaletto', primaryImage: 'https://images.metmuseum.org/CRDImages/ep/original/a.jpg', primaryImageSmall: 'https://images.metmuseum.org/CRDImages/ep/web-large/a.jpg', objectURL: 'https://www.metmuseum.org/art/collection/search/11' }, 12: { objectID: 12, isPublicDomain: true, title: 'Senza foto', primaryImageSmall: '' } };
-const ARTIC = { pagination: { current_page: 1, total_pages: 2 }, data: [{ id: 9, title: 'Interior of St. Mark’s', artist_title: 'David Neal', image_id: 'abc-123' }, { id: 10, title: 'Senza immagine', image_id: null }] };
-
-/** Un «internet» finto: risponde alle sole richieste attese e tiene il conto di quelle fatte. */
-function fakeNet() {
-  const seen = [];
-  const bytes = { 'https://upload.wikimedia.org/x.jpg': JPEG, 'https://www.artic.edu/big.bin': Buffer.alloc(2048), 'https://upload.wikimedia.org/page.html': Buffer.from('<html>no</html>') };
-  const impl = async (url, init = {}) => {
-    const u = String(url);
-    seen.push({ u, headers: init.headers, redirect: init.redirect });
-    const j = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
-    if (u.startsWith('https://commons.wikimedia.org/w/api.php')) return /rate/.test(u) ? new Response('slow down', { status: 429 }) : j(COMMONS);
-    if (u.startsWith('https://collectionapi.metmuseum.org/public/collection/v1.1/search')) return j(MET_SEARCH);
-    const m = /v1\/objects\/(\d+)$/.exec(u);
-    if (m) return j(MET_OBJ[m[1]]);
-    if (u.startsWith('https://api.artic.edu/api/v1/artworks/search')) return j(ARTIC);
-    if (bytes[u]) return new Response(bytes[u], { status: 200 });
-    return new Response('nope', { status: 404 });
-  };
-  return { impl, seen };
-}
-
-test('ricerca: tre archivi, risultati con credito e licenza, testo ripulito', async () => {
-  const net = fakeNet();
-  const stock = createStock({ fetchImpl: net.impl, userAgent: 'prova/1.0 (https://esempio.example)' });
-  const c = await stock.search('commons', 'rialto', 0);
-  assert.equal(c.items.length, 2);
-  assert.equal(c.more, true);
-  const [a, b] = c.items;
-  assert.equal(a.title, 'Rialto Bridge', 'niente HTML nei titoli');
-  assert.equal(a.author, 'Mario & Rossi');
-  assert.equal(a.cite, true, 'CC BY-SA: l’autore va citato');
-  assert.equal(a.credit, '«Rialto Bridge», Mario & Rossi, Wikimedia Commons, CC BY-SA 4.0');
-  assert.equal(a.creditUrl, 'https://commons.wikimedia.org/wiki/File:Rialto_Bridge.jpg');
-  assert.match(a.fulls[0], /\/1280px-Rialto_Bridge\.jpg$/, 'originale grande: copia da 1280 px');
-  assert.equal(b.cite, false, 'pubblico dominio: nessun obbligo');
-  assert.match(b.fulls[0], /Old_map\.jpg$/);
-  assert.ok(!/thumb/.test(b.fulls[0]), 'originale piccolo: si usa quello');
-  assert.equal(net.seen[0].headers['User-Agent'], 'prova/1.0 (https://esempio.example)', 'Wikimedia chiede un User-Agent che dica chi siamo');
-
-  const m = await stock.search('met', 'venice', 0);
-  assert.equal(m.items.length, 1, 'senza immagine non si propone');
-  assert.deepEqual([m.items[0].license, m.items[0].cite, m.items[0].fulls.length], ['CC0', false, 2]);
-  assert.match(m.items[0].credit, /Venice, Grand Canal.*Canaletto.*The Met.*CC0/);
-
-  const t = await stock.search('artic', 'venice', 0);
-  assert.equal(t.items.length, 1);
-  assert.equal(t.more, true);
-  assert.match(t.items[0].fulls[0], /iiif\/2\/abc-123\/full\/1686,\/0\/default\.jpg$/);
-
-  await assert.rejects(stock.search('flickr', 'rialto'), (e) => e instanceof StockError && e.status === 400);
-  await assert.rejects(stock.search('commons', 'a'), (e) => e instanceof StockError && e.status === 400);
-  await assert.rejects(stock.search('commons', 'rate limit'), /rallentare/);
-  assert.equal(plain('a&nbsp;&lt;b&gt; <i>x</i>c<br>d'), 'a <b> xc d');
-});
-
-test('scaricamento: solo https da archivi ammessi, solo immagini, mai troppo pesanti', async () => {
-  const net = fakeNet();
-  const stock = createStock({ fetchImpl: net.impl });
-  const ok = await stock.image('https://upload.wikimedia.org/x.jpg');
-  assert.equal(ok.mime, 'image/jpeg');
-  assert.equal(net.seen.at(-1).redirect, 'manual', 'i rimandi si seguono a mano, controllando la destinazione');
-  for (const bad of ['http://upload.wikimedia.org/x.jpg', 'https://evil.example/x.jpg', 'https://upload.wikimedia.org.evil.example/x.jpg', 'https://user:pw@upload.wikimedia.org/x.jpg', 'https://upload.wikimedia.org:8443/x.jpg', 'file:///etc/passwd', 'boh', '']) {
-    await assert.rejects(stock.image(bad), (e) => e instanceof StockError && e.status === 400, bad);
-  }
-  const before = net.seen.length;
-  await assert.rejects(stock.image('https://evil.example/x.jpg'), StockError);
-  assert.equal(net.seen.length, before, 'un indirizzo non ammesso non parte nemmeno');
-  // rimando dell'archivio verso un suo altro server (succede con il Met): si segue; verso un sito qualsiasi no
-  const hops = createStock({ fetchImpl: async (url) => {
-    const u = String(url);
-    if (u === 'https://images.metmuseum.org/a.jpg') return new Response(null, { status: 302, headers: { location: 'https://images2.metmuseum.org/a.jpg' } });
-    if (u === 'https://images2.metmuseum.org/a.jpg') return new Response(JPEG, { status: 200 });
-    if (u === 'https://images.metmuseum.org/evil.jpg') return new Response(null, { status: 302, headers: { location: 'https://evil.example/x.jpg' } });
-    if (u === 'https://images.metmuseum.org/loop.jpg') return new Response(null, { status: 302, headers: { location: 'https://images.metmuseum.org/loop.jpg' } });
-    return new Response('nope', { status: 404 });
-  } });
-  assert.equal((await hops.image('https://images.metmuseum.org/a.jpg')).mime, 'image/jpeg');
-  await assert.rejects(hops.image('https://images.metmuseum.org/evil.jpg'), /rimando non ammesso/);
-  await assert.rejects(hops.image('https://images.metmuseum.org/loop.jpg'), /rimando non ammesso/);
-  await assert.rejects(stock.image('https://upload.wikimedia.org/page.html'), (e) => e.status === 415, 'non è un’immagine');
-  await assert.rejects(stock.image('https://www.artic.edu/big.bin', { maxBytes: 1000 }), (e) => e.status === 413);
-  await assert.rejects(stock.image('https://upload.wikimedia.org/manca.jpg'), /non disponibile/);
-});
 
 async function start() {
   const cfg = createConfig({ __skipDotEnv: true, dataDir: path.join(tmp, crypto.randomBytes(3).toString('hex')), adminPassword: 'segreto-admin', baseUrl: 'http://localhost', demoPayments: true, mail: { notifyTo: 'guida@example.com' }, policy: { allowPayOnSite: true } });
@@ -136,29 +45,24 @@ async function start() {
   return { app, admin, anon: jar(), close: () => { app.close(); http.close(); fs.rmSync(cfg.dataDir, { recursive: true, force: true }); } };
 }
 
-test('pannello: ricerca, miniature e scaricamento passano dal server; il credito resta con la foto', async () => {
+test('pannello: la ricerca è nelle pagine giuste, con la CSP aperta solo lì; il credito resta con la foto', async () => {
   const s = await start();
   try {
-    const net = fakeNet();
-    s.app.stock = createStock({ fetchImpl: net.impl });
-    // serve il login
-    assert.equal(loc(await s.anon('/admin/media/stock/search?src=commons&q=rialto')), '/admin/login');
-    assert.equal(loc(await s.anon('/admin/media/stock/img?u=https://upload.wikimedia.org/x.jpg')), '/admin/login');
+    // la ricerca ora parte dal browser: il server non fa più da tramite
+    assert.equal((await s.admin('/admin/media/stock/search?src=commons&q=rialto')).status, 404);
+    assert.equal((await s.admin('/admin/media/stock/img?u=https://evil.example/x.jpg')).status, 404);
 
-    const res = await s.admin('/admin/media/stock/search?src=commons&q=rialto');
-    assert.equal(res.status, 200);
-    const j = await res.json();
-    assert.equal(j.ok, true);
-    assert.equal(j.items[0].title, 'Rialto Bridge');
-    const bad = await s.admin('/admin/media/stock/search?src=boh&q=rialto');
-    assert.deepEqual([bad.status, (await bad.json()).ok], [400, false]);
-    const slow = await s.admin('/admin/media/stock/search?src=commons&q=rate');
-    assert.equal(slow.status, 502);
-
-    const img = await s.admin(`/admin/media/stock/img?big=1&u=${encodeURIComponent('https://upload.wikimedia.org/x.jpg')}`);
-    assert.deepEqual([img.status, img.headers.get('content-type')], [200, 'image/jpeg']);
-    assert.equal(Buffer.from(await img.arrayBuffer()).equals(JPEG), true);
-    assert.equal((await s.admin(`/admin/media/stock/img?u=${encodeURIComponent('https://evil.example/x.jpg')}`)).status, 400);
+    // CSP: gli archivi sono raggiungibili solo dalle pagine del pannello che hanno la ricerca
+    const csp = async (url, jar = s.admin) => (await jar(url)).headers.get('content-security-policy') ?? '';
+    for (const url of ['/admin/media', '/admin/tours/new', '/admin/blog/new', '/admin/sheets']) {
+      const c = await csp(url);
+      assert.match(c, /img-src [^;]*https:\/\/upload\.wikimedia\.org[^;]*https:\/\/images\.metmuseum\.org[^;]*https:\/\/www\.artic\.edu/, url);
+      assert.match(c, /connect-src [^;]*https:\/\/commons\.wikimedia\.org[^;]*https:\/\/collectionapi\.metmuseum\.org[^;]*https:\/\/api\.artic\.edu/, url);
+    }
+    for (const url of ['/admin', '/admin/partners', '/it/faq']) {
+      assert.doesNotMatch(await csp(url), /wikimedia|metmuseum|artic\.edu/, url);
+    }
+    assert.match(await csp('/admin/media'), /script-src 'self'/, 'gli script restano solo del sito');
 
     // la pagina Immagini ha il pannello di ricerca
     const page = await (await s.admin('/admin/media')).text();

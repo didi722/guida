@@ -1,6 +1,95 @@
-// «Cerca immagini libere»: cerca negli archivi (la ricerca la fa il server), scarica l'immagine scelta, la ridimensiona
-// nel browser (JPEG, 1600 px e 640 px, come ogni foto caricata) e la aggiunge alla libreria con il suo credito.
+// «Cerca immagini libere»: la ricerca parte dal browser (gli archivi trattano da robot le richieste di un server), l'immagine
+// scelta si scarica, si ridimensiona qui (JPEG, 1600 px e 640 px, come ogni foto caricata) e si aggiunge alla libreria
+// con il suo credito. Archivi: Wikimedia Commons, The Met, Art Institute of Chicago (nessuna chiave).
 (function () {
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var short = function (t, n) { return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; };
+  /* i dati di Commons sono HTML scritto da altri: se ne legge solo il testo, senza eseguire né caricare niente */
+  var plain = function (h) { return new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim(); };
+  var PD = /public domain|^pd\b|cc0|pubblico dominio/i;
+
+  function json(u) {
+    return fetch(u).then(function (r) {
+      if (r.status === 429) throw new Error('L’archivio ha chiesto di rallentare: riprova fra qualche minuto.');
+      if (!r.ok) throw new Error('L’archivio ha risposto con un errore (' + r.status + ').');
+      return r.json();
+    }, function () { throw new Error('Non riesco a contattare l’archivio: controlla la connessione e riprova.'); });
+  }
+  function blobOf(u) {
+    return fetch(u).then(function (r) {
+      if (!r.ok) throw new Error('Immagine non disponibile (' + r.status + ').');
+      return r.blob();
+    }, function () { throw new Error('Non riesco a scaricare l’immagine.'); });
+  }
+  var item = function (o) { o.credit = [o.title && '«' + o.title + '»', o.author, o.site, o.license].filter(Boolean).join(', '); return o; };
+
+  // ─ archivi: ognuno restituisce { items: [{ thumb, fulls: [url…], title, author, license, cite, credit, creditUrl }], more }
+  function commonsUrl(p) {
+    var q = { action: 'query', format: 'json', origin: '*', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'ObjectName|Artist|LicenseShortName' };
+    for (var k in p) q[k] = p[k];
+    return 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams(q);
+  }
+  function commons(q, page, again) {
+    return json(commonsUrl({ generator: 'search', gsrnamespace: 6, gsrsearch: 'filetype:bitmap ' + q, gsrlimit: 20, gsroffset: page * 20, iiurlwidth: 330 })).then(function (d) {
+      if (d.error) {
+        // la ricerca di Wikimedia a volte è sovraccarica: un secondo tentativo dopo qualche istante di solito basta
+        if (!again && /busy|ratelimit/i.test(d.error.code)) return wait(2500).then(function () { return commons(q, page, true); });
+        throw new Error(/busy/i.test(d.error.code) ? 'Wikimedia è molto occupato in questo momento: riprova fra qualche secondo.' : 'Wikimedia non ha accettato la ricerca (' + d.error.code + ').');
+      }
+      var items = Object.values((d.query && d.query.pages) || {}).sort(function (a, b) { return a.index - b.index; }).reduce(function (out, p) {
+        var i = p.imageinfo && p.imageinfo[0];
+        if (!i || !i.thumburl) return out;
+        var m = i.extmetadata || {}, license = plain(m.LicenseShortName && m.LicenseShortName.value) || 'licenza sulla pagina';
+        out.push(item({
+          thumb: i.thumburl, site: 'Wikimedia Commons', license: license,
+          title: short(plain(m.ObjectName && m.ObjectName.value) || p.title.replace(/^File:|\.\w+$/g, ''), 90),
+          author: short(plain(m.Artist && m.Artist.value), 60),
+          cite: !PD.test(license),
+          // la copia da 1280 px basta per il sito ed è molto più leggera dell'originale; se l'originale è più piccolo si usa quello
+          fulls: [i.width > 1280 ? i.thumburl.replace('/330px-', '/1280px-') : i.url],
+          creditUrl: 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(p.title.replace(/ /g, '_')).replace(/%3A/g, ':')
+        }));
+        return out;
+      }, []);
+      return { items: items, more: !!d.continue };
+    });
+  }
+
+  var MET = 'https://collectionapi.metmuseum.org/public/collection/';
+  // solo il secondo dominio delle immagini del Met si può scaricare dal browser
+  var metOpen = function (u) { return u.replace('//images.metmuseum.org/', '//images2.metmuseum.org/'); };
+  function met(q, page) {
+    return json(MET + 'v1.1/search?' + new URLSearchParams({ q: q, hasImages: true, isPublicDomain: true, limit: 12, offset: page * 12 })).then(function (s) {
+      return Promise.all((s.objectIDs || []).map(function (id) { return json(MET + 'v1/objects/' + id).catch(function () { return null; }); })).then(function (all) {
+        var items = all.filter(function (o) { return o && o.isPublicDomain && o.primaryImageSmall; }).map(function (o) {
+          return item({
+            thumb: o.primaryImageSmall, site: 'The Met', license: 'CC0', cite: false,
+            title: short(o.title || '', 90), author: short(o.artistDisplayName || '', 60),
+            fulls: [o.primaryImage, o.primaryImageSmall].filter(Boolean).map(metOpen), creditUrl: o.objectURL || ''
+          });
+        });
+        return { items: items, more: (page + 1) * 12 < (s.total || 0) };
+      });
+    });
+  }
+
+  function artic(q, page) {
+    return json('https://api.artic.edu/api/v1/artworks/search?' + new URLSearchParams({ q: q, 'query[term][is_public_domain]': true, limit: 20, page: page + 1, fields: 'id,title,image_id,artist_title' })).then(function (d) {
+      var items = d.data.filter(function (o) { return o.image_id; }).map(function (o) {
+        var at = function (w) { return 'https://www.artic.edu/iiif/2/' + o.image_id + '/full/' + w + ',/0/default.jpg'; };
+        return item({
+          thumb: at(200), site: 'Art Institute of Chicago', license: 'CC0', cite: false,
+          title: short(o.title || '', 90), author: short(o.artist_title || '', 60),
+          fulls: [at(1686), at(843)], // se l'originale è più piccolo di 1686 px il sito rifiuta: si scende di misura
+          creditUrl: 'https://www.artic.edu/artworks/' + o.id
+        });
+      });
+      return { items: items, more: d.pagination.current_page < d.pagination.total_pages };
+    });
+  }
+  var ARCHIVES = { commons: commons, met: met, artic: artic };
+
+  // ─ scaricamento, ridimensionamento e aggiunta alla libreria
   function bitmapOf(blob) {
     if (window.createImageBitmap) return createImageBitmap(blob).catch(function () { return viaImage(blob); });
     return viaImage(blob);
@@ -22,19 +111,18 @@
     while (url.length * 0.75 > 3.6e6 && quality > 0.5) { quality -= 0.1; url = c.toDataURL('image/jpeg', quality); }
     return { url: url, w: w, h: h };
   }
-  function fetchBlob(urls, i) {
-    return fetch('/admin/media/stock/img?big=1&u=' + encodeURIComponent(urls[i]), { credentials: 'same-origin' }).then(function (res) {
-      if (res.ok) return res.blob();
-      if (i + 1 < urls.length) return fetchBlob(urls, i + 1); // l'originale è troppo pesante: si prova la copia più piccola
-      return res.text().then(function (t) { throw new Error(t || 'Immagine non disponibile.'); });
+  function download(urls, i) {
+    return blobOf(urls[i]).catch(function (e) {
+      if (i + 1 < urls.length) return download(urls, i + 1); // l'originale non c'è o è troppo grande: si prova la copia più piccola
+      throw e;
     });
   }
-  function add(item) {
-    return fetchBlob(item.fulls, 0).then(bitmapOf).then(function (bmp) {
+  function add(it) {
+    return download(it.fulls, 0).then(bitmapOf).then(function (bmp) {
       var large = render(bmp, 1600, 0.85), small = render(bmp, 640, 0.8);
       return fetch('/admin/media', {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ large: large.url, small: small.url, width: large.w, height: large.h, credit: item.credit, creditUrl: item.creditUrl || '', creditRequired: !!item.cite }),
+        body: JSON.stringify({ large: large.url, small: small.url, width: large.w, height: large.h, credit: it.credit, creditUrl: it.creditUrl || '', creditRequired: !!it.cite })
       }).then(function (res) { return res.json().then(function (j) { if (!res.ok || !j.ok) throw new Error(j.error || 'Caricamento non riuscito.'); return j; }); });
     });
   }
@@ -43,21 +131,14 @@
     var src = box.querySelector('[data-stock-src]'), q = box.querySelector('[data-stock-q]');
     var go = box.querySelector('[data-stock-go]'), more = box.querySelector('[data-stock-more]');
     var status = box.querySelector('[data-stock-status]'), results = box.querySelector('[data-stock-results]');
-    var page = 0, busy = false;
+    var page = 0, busy = false, last = null;
 
     function show(items) {
       items.forEach(function (it) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'stock-item'; b.title = it.credit;
         var img = document.createElement('img');
-        var thumbUrl = '/admin/media/stock/img?u=' + encodeURIComponent(it.thumb);
-        img.addEventListener('error', function () { // anteprima non arrivata: si legge il motivo e lo si mostra una volta sola
-          if (status.dataset.thumbErr) return;
-          status.dataset.thumbErr = '1';
-          fetch(thumbUrl, { credentials: 'same-origin' }).then(function (r) { return r.ok ? 'Anteprima non caricata.' : r.text(); })
-            .then(function (t) { status.textContent = 'Alcune anteprime non si caricano: ' + t; });
-        });
-        img.src = thumbUrl; img.alt = ''; img.loading = 'lazy';
+        img.src = it.thumb; img.alt = ''; img.loading = 'lazy';
         var cap = document.createElement('span'); cap.className = 'small';
         cap.textContent = (it.title || 'Senza titolo') + ' · ' + it.license; // sempre come testo: i dati arrivano da altri siti
         b.appendChild(img); b.appendChild(cap);
@@ -67,15 +148,15 @@
     }
     function search(next) {
       if (busy) return;
-      var text = q.value.trim();
+      var text = next && last ? last.q : q.value.trim(), archive = next && last ? last.src : src.value;
       if (text.length < 2) { status.textContent = 'Scrivi almeno due lettere da cercare.'; return; }
-      busy = true; delete status.dataset.thumbErr; if (!next) { page = 0; results.textContent = ''; } more.hidden = true;
+      busy = true; if (!next) { page = 0; results.textContent = ''; } more.hidden = true;
+      last = { q: text, src: archive };
       status.textContent = 'Cerco…';
-      fetch('/admin/media/stock/search?src=' + encodeURIComponent(src.value) + '&q=' + encodeURIComponent(text) + '&page=' + page, { credentials: 'same-origin' })
-        .then(function (res) { return res.json().then(function (j) { if (!res.ok || !j.ok) throw new Error(j.error || 'Ricerca non riuscita.'); return j; }); })
+      ARCHIVES[archive](text, page)
         .then(function (j) {
           show(j.items);
-          status.textContent = results.children.length ? 'Scegli l’immagine da aggiungere alla libreria.' : 'Nessun risultato: prova altre parole (in inglese ne trovi di più su Wikimedia).';
+          status.textContent = results.children.length ? 'Scegli l’immagine da aggiungere alla libreria.' : 'Nessun risultato: prova altre parole (su Wikimedia in inglese ne trovi di più).';
           more.hidden = !(j.more && j.items.length); page += 1;
         })
         .catch(function (e) { status.textContent = e.message; })

@@ -1,7 +1,6 @@
 // Libreria immagini: caricamento (il browser invia la foto già ridimensionata) ed eliminazione.
 import express from 'express';
 import { MediaError } from '../media.js';
-import { MAX_THUMB_BYTES, StockError } from '../stock.js';
 import { send } from '../http.js';
 import { mediaPage } from '../views/admin-media.js';
 
@@ -16,31 +15,6 @@ export function adminMediaRouter(app) {
 
   r.get('/media', (req, res) => {
     send(res, mediaPage(ctxOf(req), { items: app.media.list(), used: usedNames(), slots: app.siteImages.slots.map((sl) => ({ ...sl, name: app.siteImages.get(sl.key) })), flash: FLASH[String(req.query.ok ?? '')] ?? '', error: ERR[String(req.query.err ?? '')] ?? '' }));
-  });
-
-  // ricerca di immagini libere: la fa il server (la CSP del pannello non lascia parlare il browser con altri siti)
-  const stockFail = (res, err) => {
-    if (!(err instanceof StockError)) throw err;
-    res.status(err.status).json({ ok: false, error: err.message });
-  };
-  r.get('/media/stock/search', async (req, res) => {
-    try {
-      const out = await app.stock.search(String(req.query.src ?? ''), req.query.q, Number(req.query.page) || 0);
-      res.set('Cache-Control', 'private, max-age=300').json({ ok: true, ...out });
-    } catch (err) {
-      stockFail(res, err);
-    }
-  });
-  // un'immagine di un archivio ammesso, fatta passare dal server (miniature e scaricamento per l'aggiunta alla libreria)
-  r.get('/media/stock/img', async (req, res) => {
-    try {
-      const big = req.query.big === '1';
-      const { buffer, mime } = await app.stock.image(req.query.u, big ? {} : { maxBytes: MAX_THUMB_BYTES });
-      res.set({ 'Content-Type': mime, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).send(buffer);
-    } catch (err) {
-      if (!(err instanceof StockError)) throw err;
-      res.status(err.status).type('text/plain').send(err.message);
-    }
   });
 
   r.post('/media', json, (req, res) => {

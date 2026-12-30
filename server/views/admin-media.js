@@ -1,6 +1,7 @@
 import { html, raw } from '../html.js';
 import { adminLayout } from './admin.js';
-import { SOURCES } from '../stock.js';
+/** Gli archivi della ricerca (la ricerca vera la fa il browser: public/js/admin-stock.js). */
+const SOURCES = { commons: 'Wikimedia Commons', met: 'The Met', artic: 'Art Institute of Chicago' };
 
 const when = (iso) => new Date(iso).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' });
 const kb = (n) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
