@@ -120,6 +120,13 @@ export function sameOrigin(req, res, next) {
   next();
 }
 
+/** Archivi di immagini libere raggiungibili dal browser nelle pagine del pannello con la ricerca (immagini, tour, articoli, schede PDF). */
+export const STOCK_HOSTS = {
+  images: 'https://upload.wikimedia.org https://images.metmuseum.org https://images2.metmuseum.org https://www.artic.edu',
+  connect: 'https://commons.wikimedia.org https://upload.wikimedia.org https://collectionapi.metmuseum.org https://images2.metmuseum.org https://api.artic.edu https://www.artic.edu',
+};
+export const STOCK_PAGES = /^\/admin\/(media|tours|blog|sheets)(\/|$)/;
+
 export function securityHeaders(app) {
   const { cfg } = app;
   let umami = '';
@@ -140,9 +147,14 @@ export function securityHeaders(app) {
     "base-uri 'self'",
     "object-src 'none'",
   ].join('; ');
+  // «Cerca immagini libere» (pannello): la ricerca parte dal browser di chi la usa, come in qualsiasi sito, perché gli archivi
+  // trattano da robot le richieste che partono da un server. Gli indirizzi si aprono solo nelle pagine che hanno la ricerca.
+  const stockCsp = csp
+    .replace("img-src 'self' data:", `img-src 'self' data: ${STOCK_HOSTS.images}`)
+    .replace(/connect-src 'self'/, `connect-src 'self' ${STOCK_HOSTS.connect}`);
   return (req, res, next) => {
     res.set({
-      'Content-Security-Policy': csp,
+      'Content-Security-Policy': STOCK_PAGES.test(req.path) ? stockCsp : csp,
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'strict-origin-when-cross-origin',

@@ -18,7 +18,6 @@ import { createPecMailer } from './pec.js';
 import { createSettings } from './settings.js';
 import { createSiteImages } from './siteImages.js';
 import { createMediaCredits } from './mediaCredits.js';
-import { createStock } from './stock.js';
 import { createStatementServices } from './statementServices.js';
 import { createProgramServices } from './programs.js';
 import { createReminderServices } from './reminders.js';
@@ -52,7 +51,6 @@ export function createContext({ cfg, db, content, mail, payments, pec, fetchImpl
   app.siteImages = createSiteImages({ db, media: app.media });
   app.sheets = createSheetStore({ db, media: app.media });
   app.mediaCredits = createMediaCredits({ db, content, siteImages: app.siteImages, media: app.media });
-  app.stock = createStock({ fetchImpl: fetchImpl ?? fetch, userAgent: process.env.STOCK_USER_AGENT || 'guida-site-image-search/1.0' });
   app.mail = mail ?? createMailer(cfg);
   app.payments = payments ?? createPayments(cfg);
   app.payables = createPayables(app);
