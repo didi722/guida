@@ -86,13 +86,25 @@ test('scaricamento: solo https da archivi ammessi, solo immagini, mai troppo pes
   const stock = createStock({ fetchImpl: net.impl });
   const ok = await stock.image('https://upload.wikimedia.org/x.jpg');
   assert.equal(ok.mime, 'image/jpeg');
-  assert.equal(net.seen.at(-1).redirect, 'error', 'niente reindirizzamenti verso altri siti');
+  assert.equal(net.seen.at(-1).redirect, 'manual', 'i rimandi si seguono a mano, controllando la destinazione');
   for (const bad of ['http://upload.wikimedia.org/x.jpg', 'https://evil.example/x.jpg', 'https://upload.wikimedia.org.evil.example/x.jpg', 'https://user:pw@upload.wikimedia.org/x.jpg', 'https://upload.wikimedia.org:8443/x.jpg', 'file:///etc/passwd', 'boh', '']) {
     await assert.rejects(stock.image(bad), (e) => e instanceof StockError && e.status === 400, bad);
   }
   const before = net.seen.length;
   await assert.rejects(stock.image('https://evil.example/x.jpg'), StockError);
   assert.equal(net.seen.length, before, 'un indirizzo non ammesso non parte nemmeno');
+  // rimando dell'archivio verso un suo altro server (succede con il Met): si segue; verso un sito qualsiasi no
+  const hops = createStock({ fetchImpl: async (url) => {
+    const u = String(url);
+    if (u === 'https://images.metmuseum.org/a.jpg') return new Response(null, { status: 302, headers: { location: 'https://images2.metmuseum.org/a.jpg' } });
+    if (u === 'https://images2.metmuseum.org/a.jpg') return new Response(JPEG, { status: 200 });
+    if (u === 'https://images.metmuseum.org/evil.jpg') return new Response(null, { status: 302, headers: { location: 'https://evil.example/x.jpg' } });
+    if (u === 'https://images.metmuseum.org/loop.jpg') return new Response(null, { status: 302, headers: { location: 'https://images.metmuseum.org/loop.jpg' } });
+    return new Response('nope', { status: 404 });
+  } });
+  assert.equal((await hops.image('https://images.metmuseum.org/a.jpg')).mime, 'image/jpeg');
+  await assert.rejects(hops.image('https://images.metmuseum.org/evil.jpg'), /rimando non ammesso/);
+  await assert.rejects(hops.image('https://images.metmuseum.org/loop.jpg'), /rimando non ammesso/);
   await assert.rejects(stock.image('https://upload.wikimedia.org/page.html'), (e) => e.status === 415, 'non è un’immagine');
   await assert.rejects(stock.image('https://www.artic.edu/big.bin', { maxBytes: 1000 }), (e) => e.status === 413);
   await assert.rejects(stock.image('https://upload.wikimedia.org/manca.jpg'), /non disponibile/);

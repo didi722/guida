@@ -52,7 +52,10 @@ export function createStock({ fetchImpl = fetch, userAgent = 'guida-site-image-s
 
   async function commons(q, page) {
     const d = await json(commonsUrl({ generator: 'search', gsrnamespace: '6', gsrsearch: `filetype:bitmap ${q}`, gsrlimit: '20', gsroffset: String(page * 20), iiurlwidth: '330' }));
-    if (d.error) throw new StockError('Wikimedia non ha accettato la ricerca.');
+    if (d.error) {
+      console.error('[stock] commons:', d.error.code, d.error.info);
+      throw new StockError(`Wikimedia non ha accettato la ricerca (${d.error.code ?? 'errore'}).`);
+    }
     const items = Object.values(d.query?.pages ?? {}).sort((a, b) => a.index - b.index).flatMap((p) => {
       const i = p.imageinfo?.[0];
       if (!i?.thumburl) return [];
@@ -115,12 +118,26 @@ export function createStock({ fetchImpl = fetch, userAgent = 'guida-site-image-s
       } catch {
         throw new StockError('Indirizzo non valido.', 400);
       }
-      if (url.protocol !== 'https:' || url.username || url.password || url.port || !ALLOWED_HOSTS.has(url.hostname)) throw new StockError('Indirizzo non ammesso.', 400);
+      const allowed = (u) => u.protocol === 'https:' && !u.username && !u.password && !u.port && ALLOWED_HOSTS.has(u.hostname);
+      if (!allowed(url)) throw new StockError('Indirizzo non ammesso.', 400);
       let res;
-      try {
-        res = await fetchImpl(url, { headers: { 'User-Agent': userAgent, Accept: 'image/*' }, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
-      } catch {
-        throw new StockError('L’archivio non risponde: riprova fra poco.');
+      // gli archivi spesso rimandano ad altri loro server (il Met passa da images a images2): si segue il rimando a mano,
+      // ma solo se anche la nuova destinazione è fra gli indirizzi ammessi
+      for (let hop = 0; ; hop += 1) {
+        try {
+          res = await fetchImpl(url, { headers: { 'User-Agent': userAgent, Accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+        } catch {
+          throw new StockError('L’archivio non risponde: riprova fra poco.');
+        }
+        if (res.status < 300 || res.status >= 400) break;
+        let next;
+        try {
+          next = new URL(res.headers.get('location') ?? '', url);
+        } catch {
+          throw new StockError('Immagine non disponibile (rimando non valido).');
+        }
+        if (hop >= 3 || !allowed(next)) throw new StockError('Immagine non disponibile (rimando non ammesso).');
+        url = next;
       }
       if (res.status === 429) throw new StockError('L’archivio ha chiesto di rallentare: riprova fra qualche minuto.');
       if (!res.ok) throw new StockError(`Immagine non disponibile (${res.status}).`);
