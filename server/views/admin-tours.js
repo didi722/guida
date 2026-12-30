@@ -5,7 +5,7 @@ import { formatMoney } from '../util.js';
 import { audienceOf, faqToText } from '../content.js';
 import { openTo } from '../rates.js';
 import { adminLayout } from './admin.js';
-import { uploadControl } from './admin-media.js';
+import { stockSearch, uploadControl } from './admin-media.js';
 import { mdEditor } from './md-editor.js';
 
 export const TEXT_FIELDS = ['title', 'subtitle', 'summary', 'meetingPoint', 'meetingUrl', 'description', 'highlights', 'includes', 'excludes', 'themes', 'notes', 'faq'];
@@ -179,6 +179,7 @@ export function tourFormPage(ctx, { v, isNew, media, error = '', flash = '', pro
         ${media.map((m) => html`<label class="media-choice"><input type="radio" name="image" value="${m.name}" ${v.image === m.name ? raw('checked') : ''}><img src="/media/${m.small_name ?? m.name}" alt="" loading="lazy"></label>`)}
       </div>
       <p>${uploadControl('Carica una nuova foto')}</p>
+      ${stockSearch()}
     </div>
     <label class="check"><input type="checkbox" name="themeOther" value="1" ${v.themeOther ? raw('checked') : ''}> Tra le scelte tematiche c’è anche «Altro», con un testo libero per te <em>(vale se hai scritto le scelte tematiche, nei testi qui sotto)</em></label>
     <label class="check"><input type="checkbox" name="meetingChoice" value="1" ${v.meetingChoice ? raw('checked') : ''}> Il cliente indica il punto d’incontro (nome dell’hotel o altro) al momento della prenotazione <em>(se non scrive nulla vale il punto standard: Campo San Luca)</em></label>
@@ -204,7 +205,7 @@ export function tourFormPage(ctx, { v, isNew, media, error = '', flash = '', pro
   <div class="btn-row sticky-actions"><button class="btn btn-gold" type="submit">${isNew ? 'Crea il tour' : 'Salva le modifiche'}</button> <a class="btn btn-outline" href="${sec.path}">Annulla</a></div>
 </form>
 ${tour && !isNew ? html`<form method="post" action="/admin/tours/${tour.slug}/delete" class="form" data-confirm="Eliminare definitivamente questo tour?"><h2 class="h-sub spaced">Eliminare</h2><p class="muted small">Un tour con prenotazioni non si può eliminare (nascondilo: resta nello storico).</p><button class="btn btn-danger btn-sm" type="submit">Elimina il tour</button></form>` : ''}`;
-  return adminLayout(ctx, { title: isNew ? sec.add : v.title_it || v.slug, active: sec.path, body, flash, error, scripts: `<script src="/js/admin-media.js?v=${ctx.app.assetVersion}" defer></script><script src="/js/admin-content.js?v=${ctx.app.assetVersion}" defer></script>` });
+  return adminLayout(ctx, { title: isNew ? sec.add : v.title_it || v.slug, active: sec.path, body, flash, error, scripts: `<script src="/js/admin-media.js?v=${ctx.app.assetVersion}" defer></script><script src="/js/admin-stock.js?v=${ctx.app.assetVersion}" defer></script><script src="/js/admin-content.js?v=${ctx.app.assetVersion}" defer></script>` });
 }
 
 export function pricesPage(ctx, { tours, values = {}, flash = '', error = '' }) {

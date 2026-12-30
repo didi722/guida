@@ -190,7 +190,7 @@ ${partner
   </div>
   <div class="wrap footer-bottom">
     <span>&copy; ${new Date().getFullYear()} ${cfg.site.legalName}</span>
-    <span class="footer-links"><a href="${u('/privacy')}">${t('footer.privacy')}</a> · <a href="${u('/terms')}">${t('footer.terms')}</a> · <a href="${u('/cookies')}">${t('footer.cookies')}</a></span>
+    <span class="footer-links"><a href="${u('/privacy')}">${t('footer.privacy')}</a> · <a href="${u('/terms')}">${t('footer.terms')}</a> · <a href="${u('/cookies')}">${t('footer.cookies')}</a>${app.mediaCredits?.list().length ? html` · <a href="${u('/photo-credits')}">${t('footer.photos')}</a>` : ''}</span>
     ${flagsCredit(t)}
   </div>
 </footer>`}

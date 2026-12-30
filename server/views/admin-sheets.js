@@ -4,6 +4,7 @@ import { LANGS, LANG_META } from '../langs.js';
 import { LAYOUTS, MAX_PAGES } from '../tourSheets.js';
 import { SLIDE, boxesOf } from '../pdf-sheet.js';
 import { adminLayout } from './admin.js';
+import { stockSearch } from './admin-media.js';
 
 const when = (iso) => new Date(iso).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -71,9 +72,10 @@ export function sheetEditorPage(ctx, { sheet, media, flash = '' }) {
     <h2>Scegli una foto</h2>
     <div class="media-picker sheet-picker-grid" data-picker-grid></div>
     <p data-picker-status class="small muted"></p>
+    ${stockSearch()}
     <div class="btn-row"><label class="btn btn-gold btn-sm upload-btn">Carica una nuova foto<input type="file" accept="image/*" hidden data-picker-file></label><button class="btn btn-outline btn-sm" type="button" data-picker-none>Nessuna immagine</button><button class="btn btn-outline btn-sm" type="button" data-picker-close>Chiudi</button></div>
   </dialog>
   <script type="application/json" id="sheet-data">${raw(json)}</script>
 </div>`;
-  return adminLayout(ctx, { title: 'Scheda PDF', active: '/admin/sheets', body, flash, scripts: `<script src="/js/admin-sheet.js?v=${ctx.app.assetVersion}" defer></script>` });
+  return adminLayout(ctx, { title: 'Scheda PDF', active: '/admin/sheets', body, flash, scripts: `<script src="/js/admin-sheet.js?v=${ctx.app.assetVersion}" defer></script><script src="/js/admin-stock.js?v=${ctx.app.assetVersion}" defer></script>` });
 }

@@ -107,6 +107,11 @@
   function openPicker(k) { picking = k; pickStatus.textContent = ''; renderGrid(D.pages[cur].images[k]); picker.showModal ? picker.showModal() : picker.setAttribute('open', ''); }
   function closePicker() { picker.close ? picker.close() : picker.removeAttribute('open'); picking = null; }
   function choose(name) { if (picking == null) return; D.pages[cur].images[picking] = name; markDirty(); closePicker(); renderSlide(); }
+  picker.addEventListener('stock-added', function (e) {
+    var j = e.detail;
+    if (!D.media.some(function (m) { return m.name === j.name; })) D.media.unshift({ name: j.name, small: j.small });
+    choose(j.name);
+  });
   $('[data-picker-none]').addEventListener('click', function () { choose(null); });
   $('[data-picker-close]').addEventListener('click', closePicker);
 

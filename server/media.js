@@ -28,6 +28,17 @@ export function parseDataUrl(s) {
 
 export class MediaError extends Error {}
 
+/** I campi del credito di un'immagine, ripuliti: testo breve su una riga, l'indirizzo solo se è https. */
+export function cleanCredit(x = {}) {
+  const line = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const url = line(x.creditUrl ?? x.credit_url, 500);
+  return {
+    credit: line(x.credit, 400) || null,
+    credit_url: /^https:\/\/[^\s]+$/.test(url) ? url : null,
+    credit_required: x.creditRequired === true || x.creditRequired === 1 || x.creditRequired === '1' || x.credit_required === 1 ? 1 : 0,
+  };
+}
+
 export function createMedia({ db, dir }) {
   fs.mkdirSync(dir, { recursive: true });
   const file = (name) => path.join(dir, name);
@@ -37,7 +48,8 @@ export function createMedia({ db, dir }) {
     dir,
     file,
     /** Salva le due versioni (grande e piccola). Restituisce la riga del database. */
-    save({ large, small, width = null, height = null }, nowMs = Date.now()) {
+    save({ large, small, width = null, height = null, ...creditFields }, nowMs = Date.now()) {
+      const cr = cleanCredit(creditFields);
       const big = parseDataUrl(large);
       const sm = parseDataUrl(small);
       if (!big || !sm) throw new MediaError('Immagine non valida: servono un JPEG, PNG o WebP.');
@@ -47,14 +59,26 @@ export function createMedia({ db, dir }) {
       if (!kind || !kindSmall || kind.ext !== kindSmall.ext) throw new MediaError('Il file non è un’immagine riconosciuta.');
       const name = `${crypto.createHash('sha256').update(big).digest('hex').slice(0, 24)}.${kind.ext}`;
       const existing = db.prepare('SELECT * FROM media WHERE name = ?').get(name);
-      if (existing) return existing; // la stessa foto caricata due volte resta una sola
+      if (existing) {
+        // la stessa foto caricata due volte resta una sola; se la prima volta non aveva il credito e ora sì, lo aggiunge
+        if (!existing.credit && cr.credit) db.prepare('UPDATE media SET credit = ?, credit_url = ?, credit_required = ? WHERE id = ?').run(cr.credit, cr.credit_url, cr.credit_required, existing.id);
+        return db.prepare('SELECT * FROM media WHERE id = ?').get(existing.id);
+      }
       const small_name = smallName(name);
       fs.writeFileSync(file(name), big, { mode: 0o644 });
       fs.writeFileSync(file(small_name), sm, { mode: 0o644 });
-      db.prepare('INSERT INTO media(name, small_name, mime, bytes, width, height, created_at) VALUES(?,?,?,?,?,?,?)').run(name, small_name, kind.mime, big.length, clamp(width), clamp(height), new Date(nowMs).toISOString());
+      db.prepare('INSERT INTO media(name, small_name, mime, bytes, width, height, created_at, credit, credit_url, credit_required) VALUES(?,?,?,?,?,?,?,?,?,?)').run(name, small_name, kind.mime, big.length, clamp(width), clamp(height), new Date(nowMs).toISOString(), cr.credit, cr.credit_url, cr.credit_required);
       return db.prepare('SELECT * FROM media WHERE name = ?').get(name);
     },
     list: () => db.prepare('SELECT * FROM media ORDER BY id DESC').all(),
+    /** Cambia il credito di una foto (anche a mano, per foto prese altrove). */
+    setCredit(name, fields) {
+      const row = db.prepare('SELECT * FROM media WHERE name = ?').get(name);
+      if (!row) return false;
+      const cr = cleanCredit(fields);
+      db.prepare('UPDATE media SET credit = ?, credit_url = ?, credit_required = ? WHERE id = ?').run(cr.credit, cr.credit_url, cr.credit ? cr.credit_required : 0, row.id);
+      return true;
+    },
     get: (name) => db.prepare('SELECT * FROM media WHERE name = ?').get(name),
     remove(name) {
       const row = db.prepare('SELECT * FROM media WHERE name = ?').get(name);

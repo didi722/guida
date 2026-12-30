@@ -10528,5 +10528,29 @@
   "To cancel, write to me:",
   "Para cancelar, escríbeme:",
   "キャンセルは、こちらまでご連絡ください："
+ ],
+ "footer.photos": [
+  "Crediti foto",
+  "Photo credits",
+  "Créditos de las fotos",
+  "写真のクレジット"
+ ],
+ "credits.title": [
+  "Crediti fotografici",
+  "Photo credits",
+  "Créditos de las fotografías",
+  "写真のクレジット"
+ ],
+ "credits.lead": [
+  "Alcune immagini di questo sito provengono da archivi con licenza libera. Ringraziamo gli autori e le istituzioni che le mettono a disposizione.",
+  "Some images on this site come from freely licensed archives. We thank the authors and institutions that make them available.",
+  "Algunas imágenes de este sitio proceden de archivos con licencia libre. Agradecemos a los autores y a las instituciones que las ponen a disposición.",
+  "このサイトの一部の画像は、自由なライセンスのアーカイブから提供されています。画像を公開してくださっている作者と機関に感謝いたします。"
+ ],
+ "credits.source": [
+  "Pagina originale",
+  "Original page",
+  "Página original",
+  "元のページ"
  ]
 }
