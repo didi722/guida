@@ -122,8 +122,8 @@ export function sameOrigin(req, res, next) {
 
 /** Archivi di immagini libere raggiungibili dal browser nelle pagine del pannello con la ricerca (immagini, tour, articoli, schede PDF). */
 export const STOCK_HOSTS = {
-  images: 'https://upload.wikimedia.org https://images.metmuseum.org https://images2.metmuseum.org https://www.artic.edu',
-  connect: 'https://commons.wikimedia.org https://upload.wikimedia.org https://collectionapi.metmuseum.org https://images2.metmuseum.org https://api.artic.edu https://www.artic.edu',
+  images: 'https://upload.wikimedia.org https://thumb.wikimedia.org https://images.metmuseum.org https://images2.metmuseum.org https://www.artic.edu',
+  connect: 'https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org https://collectionapi.metmuseum.org https://images2.metmuseum.org https://api.artic.edu https://www.artic.edu',
 };
 export const STOCK_PAGES = /^\/admin\/(media|tours|blog|sheets)(\/|$)/;
 
