@@ -8,18 +8,26 @@
   var plain = function (h) { return new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim(); };
   var PD = /public domain|^pd\b|cc0|pubblico dominio/i;
 
+  // Agli archivi non si dice da quale pagina arriva la richiesta (Referer): non serve a loro e il server delle immagini di Wikimedia
+  // è il più schizzinoso. Se una regola di sicurezza del sito blocca qualcosa, lo si ricorda per dirlo a chi usa il pannello.
+  var blocked = '';
+  document.addEventListener('securitypolicyviolation', function (e) { blocked = e.blockedURI + ' (' + e.effectiveDirective + ')'; });
+  var why = function (msg) { return blocked ? msg + ' Bloccato dalle regole di sicurezza del sito: ' + blocked : msg; };
+  var fetchOpts = { referrerPolicy: 'no-referrer' };
+
   function json(u) {
-    return fetch(u).then(function (r) {
+    return fetch(u, fetchOpts).then(function (r) {
       if (r.status === 429) throw new Error('L’archivio ha chiesto di rallentare: riprova fra qualche minuto.');
       if (!r.ok) throw new Error('L’archivio ha risposto con un errore (' + r.status + ').');
       return r.json();
     }, function () { throw new Error('Non riesco a contattare l’archivio: controlla la connessione e riprova.'); });
   }
   function blobOf(u) {
-    return fetch(u).then(function (r) {
+    blocked = '';
+    return fetch(u, fetchOpts).then(function (r) {
       if (!r.ok) throw new Error('Immagine non disponibile (' + r.status + ').');
       return r.blob();
-    }, function () { throw new Error('Non riesco a scaricare l’immagine.'); });
+    }, function () { throw new Error(why('Non riesco a scaricare l’immagine.')); });
   }
   var item = function (o) { o.credit = [o.title && '«' + o.title + '»', o.author, o.site, o.license].filter(Boolean).join(', '); return o; };
 
@@ -155,15 +163,24 @@
               tries += 1;
               if (tries < 3) setTimeout(attempt, 1200 * tries); else done(false);
             };
-            img.removeAttribute('src'); img.src = job.url;
+            blocked = '';
+            img.removeAttribute('src'); img.referrerPolicy = 'no-referrer'; img.src = job.url;
           }
           attempt();
         })(queue.shift());
       }
     }
     function diagnose(url) { // perché non si carica: lo si legge una volta e lo si dice (le immagini restano da scegliere dal titolo)
-      var say = function (why) { if (/^(Scegli|Alcune)/.test(status.textContent)) status.textContent = 'Alcune anteprime non si caricano (' + why + '): puoi comunque sceglierle dal titolo, oppure riprova fra poco.'; };
-      fetch(url).then(function (r) { say(r.ok ? 'l’archivio le rallenta' : 'l’archivio risponde ' + r.status); }, function () { say('l’archivio non le consegna al browser'); });
+      var say = function (reason) {
+        if (!/^(Scegli|Alcune)/.test(status.textContent)) return;
+        status.textContent = 'Alcune anteprime non si caricano (' + reason + '): puoi comunque sceglierle dal titolo, oppure riprova fra poco. ';
+        var a = document.createElement('a'); // aprendola da sola si vede cosa risponde l'archivio
+        a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Apri la prima anteprima';
+        status.appendChild(a);
+      };
+      var seen = blocked;
+      if (seen) return say('bloccate dalle regole di sicurezza del sito: ' + seen);
+      fetch(url, fetchOpts).then(function (r) { say(r.ok ? 'l’archivio le rallenta' : 'l’archivio risponde ' + r.status); }, function () { say('l’archivio non le consegna al browser'); });
     }
 
     function show(items) {
