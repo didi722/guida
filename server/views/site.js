@@ -335,6 +335,21 @@ export function faqPage(ctx) {
   return page(ctx, { title: t('faq.title'), path: `/${lang}/faq`, body, noindex: false });
 }
 
+// ───────────────────────── Crediti fotografici ─────────────────────────
+export function creditsPage(ctx, rows) {
+  const { t, lang } = ctx;
+  const body = html`
+<section class="page-head"><div class="wrap narrow">
+  ${breadcrumbs(ctx, [[t('nav.home'), `/${lang}/`], [t('credits.title')]])}
+  <h1>${t('credits.title')}</h1>
+  <p class="lead">${t('credits.lead')}</p>
+</div></section>
+<section class="section tight"><div class="wrap narrow">
+  <ul class="photo-credits">${rows.map((r) => html`<li><img src="/media/${r.small}" alt="" loading="lazy" width="96" height="64"><span>${r.credit}${r.creditUrl ? html` · <a href="${r.creditUrl}" rel="noopener nofollow" target="_blank">${t('credits.source')}</a>` : ''}</span></li>`)}</ul>
+</div></section>`;
+  return page(ctx, { title: t('credits.title'), path: `/${lang}/photo-credits`, body, noindex: false });
+}
+
 // ───────────────────────── Contatti ─────────────────────────
 export function contactPage(ctx, { sent = false, error = '', values = {} } = {}) {
   const { t, lang, app } = ctx;

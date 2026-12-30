@@ -180,7 +180,7 @@ function drawImage(app, doc, name, [x, y, w, h]) {
 }
 
 // ───────────── intestazione e piè di pagina ─────────────
-function drawFrame(doc, app, lang, n, total) {
+function drawFrame(doc, app, lang, n, total, credits = '') {
   const { site } = app.cfg;
   doc.save();
   doc.rect(0, 0, SLIDE.w, SLIDE.header).fill(C.band);
@@ -194,6 +194,8 @@ function drawFrame(doc, app, lang, n, total) {
   const line = [site.legalName || site.name, vat, site.guideLicense, site.address].filter(Boolean).join('  ·  ');
   doc.font('R').fontSize(7.5).fillColor(C.muted).text(fold(line), SLIDE.m, y + 11, { width: CW - 60, lineBreak: false, ellipsis: true });
   if (total > 1) doc.text(`${n} / ${total}`, SLIDE.m, y + 11, { width: CW, align: 'right', lineBreak: false });
+  // i crediti delle foto della pagina (solo quelle la cui licenza chiede di citare l'autore)
+  if (credits) doc.font('L').fontSize(6.5).fillColor(C.muted).text(fold(`${pick({ it: 'Foto', en: 'Photo', es: 'Foto', ja: '写真' }, lang)}: ${credits}`), SLIDE.m, y + 23, { width: CW, lineBreak: false, ellipsis: true });
   doc.restore();
 }
 
@@ -208,7 +210,8 @@ export async function renderSheetPdf(app, sheet) {
   const warnings = [];
   sheet.pages.forEach((page, i) => {
     if (i > 0) doc.addPage({ size: [SLIDE.w, SLIDE.h], margin: 0 });
-    drawFrame(doc, app, lang, i + 1, sheet.pages.length);
+    const credits = [...new Set(page.images.filter(Boolean).map((name) => app.media.get(name)).filter((m) => m?.credit && m.credit_required).map((m) => m.credit))].join('  ·  ');
+    drawFrame(doc, app, lang, i + 1, sheet.pages.length, credits);
     const spec = LAYOUTS[page.layout] ?? LAYOUTS.text;
     const box = boxesOf(page.layout);
     const at = `Pagina ${i + 1}`;

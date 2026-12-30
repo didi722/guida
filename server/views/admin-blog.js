@@ -3,7 +3,7 @@ import { ART_KEYS } from '../art.js';
 import { LANGS, LANG_META } from '../langs.js';
 import { fmtDate } from '../time.js';
 import { adminLayout } from './admin.js';
-import { uploadControl } from './admin-media.js';
+import { stockSearch, uploadControl } from './admin-media.js';
 import { mdEditor } from './md-editor.js';
 
 const ART_LABEL = { dome: 'Cupole e campanile', bridge: 'Ponte', ghetto: 'Case del Ghetto', arsenal: 'Arsenale', eastwest: 'Oriente e Occidente', islands: 'Isole della laguna', walk: 'Passeggiata', piles: 'Pali e fondamenta', bacaro: 'Bacaro' };
@@ -72,6 +72,7 @@ export function postFormPage(ctx, { v, isNew, media, tours, problems = [], flash
         ${media.map((m) => html`<label class="media-choice"><input type="radio" name="image" value="${m.name}" ${v.image === m.name ? raw('checked') : ''}><img src="/media/${m.small_name ?? m.name}" alt="" loading="lazy"></label>`)}
       </div>
       <p>${uploadControl('Carica una nuova foto')}</p>
+      ${stockSearch()}
     </div>
     <label class="field"><span class="label">Illustrazione (si usa se non c’è una foto)</span><select name="art">${ART_KEYS.map((k) => html`<option value="${k}" ${v.art === k ? raw('selected') : ''}>${ART_LABEL[k] ?? k}</option>`)}</select></label>
   </div>
@@ -85,7 +86,7 @@ export function postFormPage(ctx, { v, isNew, media, tours, problems = [], flash
   <div class="btn-row sticky-actions"><button class="btn btn-gold" type="submit">${isNew ? 'Crea l’articolo' : 'Salva le modifiche'}</button> <a class="btn btn-outline" href="/admin/blog">Annulla</a></div>
 </form>
 ${post && !isNew ? html`<form method="post" action="/admin/blog/${post.slug}/delete" class="form" data-confirm="Eliminare definitivamente questo articolo?"><h2 class="h-sub spaced">Eliminare</h2><button class="btn btn-danger btn-sm" type="submit">Elimina l’articolo</button></form>` : ''}`;
-  return adminLayout(ctx, { title: isNew ? 'Nuovo articolo' : v.title_it || v.title_en || v.slug, active: '/admin/blog', body, flash, scripts: `<script src="/js/admin-media.js?v=${ctx.app.assetVersion}" defer></script><script src="/js/admin-content.js?v=${ctx.app.assetVersion}" defer></script>` });
+  return adminLayout(ctx, { title: isNew ? 'Nuovo articolo' : v.title_it || v.title_en || v.slug, active: '/admin/blog', body, flash, scripts: `<script src="/js/admin-media.js?v=${ctx.app.assetVersion}" defer></script><script src="/js/admin-stock.js?v=${ctx.app.assetVersion}" defer></script><script src="/js/admin-content.js?v=${ctx.app.assetVersion}" defer></script>` });
 }
 
 export function pagesListPage(ctx, { flash = '', error = '' }) {

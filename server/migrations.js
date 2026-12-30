@@ -971,6 +971,13 @@ CREATE TABLE invoice_batches (
 CREATE INDEX invoice_batches_account ON invoice_batches(account_id);
 `;
 
+const V54_MEDIA_CREDITS = `
+-- Crediti delle immagini della libreria (quelle prese da archivi liberi: Wikimedia Commons, Met, Art Institute…)
+ALTER TABLE media ADD COLUMN credit TEXT;                                   -- «Titolo, Autore, Archivio, Licenza»
+ALTER TABLE media ADD COLUMN credit_url TEXT;                               -- pagina originale dell'immagine
+ALTER TABLE media ADD COLUMN credit_required INTEGER NOT NULL DEFAULT 0;    -- 1 = la licenza chiede di citare l'autore (CC BY…)
+`;
+
 export const MIGRATIONS = [
   // v1 — schema iniziale (prenotazioni, partner, orari, blocchi)
   BASE_SCHEMA,
@@ -1074,6 +1081,7 @@ export const MIGRATIONS = [
   V52_QUOTES_BACKFILL,
   // v53 — le schede tour in PDF
   V53_TOUR_SHEETS,
+  V54_MEDIA_CREDITS,
 ];
 
 export function migrate(db) {

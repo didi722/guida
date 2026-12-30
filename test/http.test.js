@@ -904,7 +904,7 @@ test('programmi di più giorni: richiesta → proposta dal pannello → accettaz
     assert.ok(s.app.mail.sent.some((m) => m.to === 'giulia@example.com' && /Programma confermato/.test(m.subject)));
 
     // ─ agenda dell'admin: le giornate compaiono accanto alle prenotazioni
-    const agenda = await (await admin('/admin')).text();
+    const agenda = await (await admin('/admin?v=list')).text(); // l'elenco dei prossimi 14 giorni: il calendario mostra solo il mese in corso, e a fine mese il programma può cadere in quello dopo
     assert.match(agenda, /San Marco e Rialto/);
     assert.match(agenda, /Programmi da preparare/);
     assert.match(await (await admin('/admin/programs?tab=confirmed')).text(), /Giulia Bianchi/);
