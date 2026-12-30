@@ -38,7 +38,7 @@
     return 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams(q);
   }
   function commons(q, page, again) {
-    return json(commonsUrl({ generator: 'search', gsrnamespace: 6, gsrsearch: 'filetype:bitmap ' + q, gsrlimit: 20, gsroffset: page * 20, iiurlwidth: 330 })).then(function (d) {
+    return json(commonsUrl({ generator: 'search', gsrnamespace: 6, gsrsearch: 'filetype:bitmap ' + q, gsrlimit: 12, gsroffset: page * 12, iiurlwidth: 330 })).then(function (d) {
       if (d.error) {
         // la ricerca di Wikimedia a volte è sovraccarica: un secondo tentativo dopo qualche istante di solito basta
         if (!again && /busy|ratelimit/i.test(d.error.code)) return wait(2500).then(function () { return commons(q, page, true); });
@@ -95,6 +95,7 @@
       return { items: items, more: d.pagination.current_page < d.pagination.total_pages };
     });
   }
+  var cache = {};
   var ARCHIVES = { commons: commons, met: met, artic: artic };
 
   // ─ scaricamento, ridimensionamento e aggiunta alla libreria
@@ -161,7 +162,7 @@
             img.onload = function () { done(true); };
             img.onerror = function () {
               tries += 1;
-              if (tries < 3) setTimeout(attempt, 1200 * tries); else done(false);
+              if (tries < 2) setTimeout(attempt, 2500); else done(false);
             };
             blocked = '';
             img.removeAttribute('src'); img.referrerPolicy = 'no-referrer'; img.src = job.url;
@@ -205,7 +206,8 @@
       busy = true; if (!next) { page = 0; results.textContent = ''; round += 1; queue = []; failed = 0; } more.hidden = true;
       last = { q: text, src: archive };
       status.textContent = 'Cerco…';
-      ARCHIVES[archive](text, page)
+      var key = archive + '|' + text.toLowerCase() + '|' + page; // la stessa ricerca ripetuta non richiede di nuovo l'archivio
+      (cache[key] ? Promise.resolve(cache[key]) : ARCHIVES[archive](text, page).then(function (j) { cache[key] = j; return j; }))
         .then(function (j) {
           show(j.items);
           status.textContent = results.children.length ? 'Scegli l’immagine da aggiungere alla libreria.' : 'Nessun risultato: prova altre parole (su Wikimedia in inglese ne trovi di più).';
