@@ -131,26 +131,61 @@
     var src = box.querySelector('[data-stock-src]'), q = box.querySelector('[data-stock-q]');
     var go = box.querySelector('[data-stock-go]'), more = box.querySelector('[data-stock-more]');
     var status = box.querySelector('[data-stock-status]'), results = box.querySelector('[data-stock-results]');
-    var page = 0, busy = false, last = null;
+    var page = 0, busy = false, last = null, round = 0, queue = [], running = 0, failed = 0;
+
+    // Le anteprime si caricano poche alla volta, con qualche nuovo tentativo: i server delle immagini (Wikimedia soprattutto)
+    // rispondono «troppe richieste» se se ne chiedono venti insieme.
+    function pump() {
+      while (running < 4 && queue.length) {
+        (function (job) {
+          running += 1;
+          var img = job.img, tries = 0;
+          function done(ok) {
+            running -= 1;
+            if (!ok && job.round === round) {
+              img.classList.add('stock-noimg'); failed += 1;
+              if (failed === 1) diagnose(job.url);
+            }
+            pump();
+          }
+          function attempt() {
+            if (job.round !== round) return done(true); // nuova ricerca nel frattempo
+            img.onload = function () { done(true); };
+            img.onerror = function () {
+              tries += 1;
+              if (tries < 3) setTimeout(attempt, 1200 * tries); else done(false);
+            };
+            img.removeAttribute('src'); img.src = job.url;
+          }
+          attempt();
+        })(queue.shift());
+      }
+    }
+    function diagnose(url) { // perché non si carica: lo si legge una volta e lo si dice (le immagini restano da scegliere dal titolo)
+      var say = function (why) { if (/^(Scegli|Alcune)/.test(status.textContent)) status.textContent = 'Alcune anteprime non si caricano (' + why + '): puoi comunque sceglierle dal titolo, oppure riprova fra poco.'; };
+      fetch(url).then(function (r) { say(r.ok ? 'l’archivio le rallenta' : 'l’archivio risponde ' + r.status); }, function () { say('l’archivio non le consegna al browser'); });
+    }
 
     function show(items) {
       items.forEach(function (it) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'stock-item'; b.title = it.credit;
         var img = document.createElement('img');
-        img.src = it.thumb; img.alt = ''; img.loading = 'lazy';
+        img.alt = '';
+        queue.push({ img: img, url: it.thumb, round: round });
         var cap = document.createElement('span'); cap.className = 'small';
         cap.textContent = (it.title || 'Senza titolo') + ' · ' + it.license; // sempre come testo: i dati arrivano da altri siti
         b.appendChild(img); b.appendChild(cap);
         b.addEventListener('click', function () { choose(it, b); });
         results.appendChild(b);
       });
+      pump();
     }
     function search(next) {
       if (busy) return;
       var text = next && last ? last.q : q.value.trim(), archive = next && last ? last.src : src.value;
       if (text.length < 2) { status.textContent = 'Scrivi almeno due lettere da cercare.'; return; }
-      busy = true; if (!next) { page = 0; results.textContent = ''; } more.hidden = true;
+      busy = true; if (!next) { page = 0; results.textContent = ''; round += 1; queue = []; failed = 0; } more.hidden = true;
       last = { q: text, src: archive };
       status.textContent = 'Cerco…';
       ARCHIVES[archive](text, page)

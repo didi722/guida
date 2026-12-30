@@ -1462,6 +1462,7 @@ ol.info-list { list-style: decimal; }
 .stock-item:hover:not(:disabled), .stock-item:focus-visible { border-color: var(--gold, #c9a227); }
 .stock-item:disabled { opacity: .5; cursor: progress; }
 .stock-item img { width: 100%; height: 110px; object-fit: cover; border-radius: 6px; background: var(--line, #eee); }
+.stock-item img.stock-noimg { visibility: hidden; }
 .media-credit { margin: .35rem 0; }
 .photo-credits { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
 .photo-credits li { display: flex; gap: .75rem; align-items: center; }
